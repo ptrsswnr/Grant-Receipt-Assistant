@@ -35,6 +35,11 @@ var SAMPLE_VENDORS = [
 
 (async function () {
   var VERDICT_MODE = (window.VERDICT_CONFIG && window.VERDICT_CONFIG.mode) || "llm";
+  // ส่งรูปใบเสร็จให้ AI หรือไม่ (2026-11-29) — ค่าเริ่มต้นไม่ส่ง: ส่งเฉพาะข้อความ OCR ในเครื่องที่ปิดข้อมูลส่วนบุคคลแล้ว
+  // โหมดทดสอบด้วยเอกสารจริง — เฉพาะเมื่อเปิดหน้าเว็บบน localhost (js/test-mode.js)
+  var TEST_MODE_AVAILABLE = !!(window.TestMode && window.TestMode.isLocalHost());
+  if (TEST_MODE_AVAILABLE) document.getElementById("testModeCard").hidden = false;
+  var SEND_IMAGES_TO_AI = !!(window.PRIVACY_CONFIG && window.PRIVACY_CONFIG.sendImagesToAi === true);
   var STATUS_CHIP_CLASS = { "ผ่าน": "chip-status--pass", "ต้องแก้ไข": "chip-status--fix", "ต้องชี้แจง/ขออนุมัติ": "chip-status--approval", "ไม่เข้าเงื่อนไข": "chip-status--reject" };
   var STATUS_CALLOUT_KIND = { "ผ่าน": "pass", "ต้องแก้ไข": "fix", "ต้องชี้แจง/ขออนุมัติ": "approval", "ไม่เข้าเงื่อนไข": "reject" };
 
@@ -168,9 +173,9 @@ var SAMPLE_VENDORS = [
 
   // ตัดสินด้วย rule engine เสมอ (ไม่ว่า VERDICT_MODE จะเป็นอะไร) — ใช้คำนวณกลุ่มประมาณการ/เอกสารที่เป็น
   // ตัวเลขล้วน และเก็บผลไว้ตรวจสอบย้อนหลัง/เทียบผลใน Stage B เสมอ
-  async function checkWithRuleEngine(fundSourceId, category, amount, evidence, budget, summary, date, project, contract) {
+  async function checkWithRuleEngine(fundSourceId, category, amount, evidence, budget, summary, date, project, contract, buyer) {
     var ruleSet = await getRuleSet(fundSourceId);
-    var result = window.RuleEngine.evaluate({ category: category, amount: amount, date: date, evidence: evidence, budget: budget, summary: summary, project: project, contract: contract }, ruleSet, documentNames);
+    var result = window.RuleEngine.evaluate({ category: category, amount: amount, date: date, evidence: evidence, budget: budget, summary: summary, project: project, contract: contract, buyer: buyer }, ruleSet, documentNames);
     result.aiExplanation = result.explanation;
     return result;
   }
@@ -235,6 +240,42 @@ var SAMPLE_VENDORS = [
       }
     }
     return null;
+  }
+
+  function isIsoDate(s) {
+    return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  }
+
+  // รอให้ผู้ใช้กรอกวันที่ในใบเสร็จ (หรือกดข้าม) — คืน "YYYY-MM-DD" หรือ null
+  function askManualDate() {
+    var section = document.getElementById("manualDateSection");
+    var input = document.getElementById("manualDateInput");
+    var warning = document.getElementById("manualDateWarning");
+    var submit = document.getElementById("manualDateSubmit");
+    var skip = document.getElementById("manualDateSkip");
+    section.hidden = false;
+    warning.style.display = "none";
+    input.value = "";
+    input.focus();
+    return new Promise(function (resolve) {
+      function done(value) {
+        submit.removeEventListener("click", onSubmit);
+        skip.removeEventListener("click", onSkip);
+        section.hidden = true;
+        resolve(value);
+      }
+      function onSubmit() {
+        if (!isIsoDate(input.value)) {
+          warning.textContent = "กรุณาเลือกวันที่ หรือกดข้าม";
+          warning.style.display = "block";
+          return;
+        }
+        done(input.value);
+      }
+      function onSkip() { done(null); }
+      submit.addEventListener("click", onSubmit);
+      skip.addEventListener("click", onSkip);
+    });
   }
 
   function randomAiData() {
@@ -319,7 +360,11 @@ var SAMPLE_VENDORS = [
   // อ่านทุกไฟล์ที่แนบด้วย OCR ในเครื่อง (ถ้าเปิดอยู่) — เก็บผลดิบ (ข้อความ+confidence ทุกบรรทัด) ของ
   // ทุกไฟล์ไว้เสมอตามข้อกำหนด "ห้ามทิ้งผล OCR ดิบ" ไม่ว่าจะใช้ AI ต่อสำเร็จหรือไม่
   // PDF ส่งทั้งไฟล์ให้ OCR server ซึ่งอ่านครบทุกหน้า (ข้อความต่อกันตามลำดับหน้า) ไม่ใช่แค่หน้าแรก
-  async function ocrAllFiles(files) {
+  // ผล OCR ทุกไฟล์ถูกปิดข้อมูลส่วนบุคคลทันที (js/pii-mask.js, ป้ายชื่อชุดเดียวทั้งใบเสร็จ) — ข้อความดิบไม่ถูก
+  // ส่งให้ AI และไม่ถูกบันทึกลง Firestore (ocrRaw เก็บข้อความที่ปิดแล้ว ตั้งแต่ 2026-11-29)
+  // testProjectName (โหมดทดสอบบน localhost): แทนบรรทัดชื่อผู้ซื้อ/ชื่อโครงการด้วยโครงการที่เลือกและชื่อหัวหน้าโครงการสมมติ
+  // ก่อนปิดข้อมูล — null = ใช้ข้อความ OCR ตามจริง
+  async function ocrAllFiles(files, maskSession, testProjectName) {
     var ocrAvailable = window.OcrClient && await window.OcrClient.isAvailable();
     var results = [];
     for (var i = 0; i < files.length; i++) {
@@ -328,7 +373,9 @@ var SAMPLE_VENDORS = [
         continue;
       }
       try {
-        var ocrResult = await window.OcrClient.read(files[i]);
+        var rawResult = await window.OcrClient.read(files[i]);
+        if (testProjectName) rawResult = window.TestMode.applyToOcrResult(rawResult, testProjectName);
+        var ocrResult = window.PiiMask.maskOcrResult(rawResult, maskSession);
         results.push({ fileName: files[i].name, text: window.OcrClient.textForAi(ocrResult), lines: ocrResult.lines || [], ocrResult: ocrResult });
       } catch (err) {
         console.warn("OCR ในเครื่องอ่านไม่สำเร็จ", files[i].name, err);
@@ -369,6 +416,11 @@ var SAMPLE_VENDORS = [
       warn('มีไฟล์แนบแต่ยังไม่ได้เชื่อมต่อ Google Drive (หรือหมดอายุแล้ว) — กดปุ่ม "เชื่อมต่อ Google Drive" ก่อนแล้วลองอีกครั้ง');
       return;
     }
+    // ไม่ส่งรูปให้ AI (ค่าเริ่มต้น): ต้องอ่านด้วย OCR ในเครื่องก่อนเสมอ ไม่งั้นไม่มีอะไรให้ตรวจ
+    if (files.length > 0 && !SEND_IMAGES_TO_AI && !(window.OcrClient && await window.OcrClient.isAvailable())) {
+      warn("ยังต่อ OCR ในเครื่องไม่ได้ — เปิด OCR ก่อน (research/ocr/server.py) แล้วรีเฟรชหน้านี้ ระบบอ่านใบเสร็จในเครื่องและส่งออกเฉพาะข้อความที่ปิดข้อมูลส่วนบุคคลแล้ว");
+      return;
+    }
 
     if (!privacyConsentAlreadyGiven) {
       privacyConsentAlreadyGiven = true;
@@ -387,11 +439,18 @@ var SAMPLE_VENDORS = [
       var projectId = projectSelect.value;
       var fundSourceId = projectFundSourceId[projectId];
 
-      // 1) OCR ทุกไฟล์ที่แนบในเครื่อง (OpenThai 2.0, research/ocr/server.py) — เก็บผลดิบไว้เสมอ
-      aiProcessingText.textContent = "กำลังอ่านใบเสร็จและเอกสารแนบด้วย OCR...";
-      var ocrNew = await ocrAllFiles(files);
       var mode = revision ? revisionMode() : null;
       var keepFields = mode === "append";
+      // ฉบับแก้ไขแบบเพิ่มเอกสาร: ข้อความ OCR ของไฟล์เดิม (ปิดข้อมูลแล้ว) — ป้ายชื่อบุคคลของไฟล์ใหม่ต่อจากป้ายเดิม
+      var stored = keepFields
+        ? await window.ReceiptRecheck.storedOcr(revision.ref, revision.data, documentNames)
+        : { files: [], classification: [] };
+      var maskSession = stored.maskSession || window.PiiMask.createSession();
+
+      // 1) OCR ทุกไฟล์ที่แนบในเครื่อง (OpenThai 2.0, research/ocr/server.py) แล้วปิดข้อมูลส่วนบุคคลทันที
+      aiProcessingText.textContent = "กำลังอ่านใบเสร็จและเอกสารแนบด้วย OCR...";
+      var testMode = TEST_MODE_AVAILABLE && document.getElementById("testModeCheckbox").checked;
+      var ocrNew = await ocrAllFiles(files, maskSession, testMode ? projectSelect.options[projectSelect.selectedIndex].textContent : null);
 
       // 2) อ่านยอดเงิน/วันที่/หมวด/ชื่อร้าน — ใช้ไฟล์รูปภาพแรก (หรือ pdf หน้าแรกที่แปลงแล้ว) ให้ AI
       // จริงอ่านถ้าตั้งค่าไว้ (js/receipt-ai.js) ไม่งั้นดึงจากข้อความ OCR ตรงๆ ไม่งั้นใช้ข้อมูลจำลอง
@@ -403,17 +462,21 @@ var SAMPLE_VENDORS = [
       var primaryOcrResult = ocrNew[0] && ocrNew[0].ocrResult;
       var aiReady = window.AiClient && window.AiClient.isConfigured();
       if (!keepFields) aiProcessingText.textContent = "กำลังอ่านยอดเงิน วันที่ และหมวดค่าใช้จ่าย...";
-      var primaryImageFile = !keepFields && primaryFile ? await toImageFile(primaryFile) : null;
+      // ส่งรูปให้ AI เฉพาะเมื่อตั้ง PRIVACY_CONFIG.sendImagesToAi — ค่าเริ่มต้นส่งแค่ข้อความ OCR ที่ปิดข้อมูลแล้ว
+      var primaryImageFile = !keepFields && primaryFile && SEND_IMAGES_TO_AI ? await toImageFile(primaryFile) : null;
+      var primaryOcrText = primaryOcrResult ? window.OcrClient.textForAi(primaryOcrResult) : "";
       if (keepFields) {
         aiData = {
           confirmedAmount: revision.data.confirmedAmount, confirmedDate: revision.data.confirmedDate,
           confirmedCategory: revision.data.confirmedCategory, confirmedVendorName: revision.data.confirmedVendorName,
         };
         aiModeNote = "ฉบับแก้ไข: เพิ่ม " + files.length + " ไฟล์ ตรวจรวมกับไฟล์เดิม ใช้ยอดเงิน วันที่ หมวด และร้านค้าของใบเดิม";
-      } else if (primaryImageFile && aiReady) {
+      } else if (aiReady && (primaryImageFile || primaryOcrText)) {
         try {
-          aiData = await window.analyzeReceiptWithAI(primaryImageFile, window.RECEIPT_DATA.categories, primaryOcrResult ? window.OcrClient.textForAi(primaryOcrResult) : "");
-          aiModeNote = "อ่านด้วย AI (" + window.AiClient.describe(null, true) + ")" + (primaryOcrResult ? " ร่วมกับ OCR ในเครื่อง" : "") + " จากไฟล์ " + primaryFile.name;
+          aiData = await window.analyzeReceiptWithAI(primaryImageFile, window.RECEIPT_DATA.categories, primaryOcrText);
+          aiModeNote = primaryImageFile
+            ? "อ่านด้วย AI (" + window.AiClient.describe(null, true) + ") จากรูป" + (primaryOcrResult ? " ร่วมกับ OCR ในเครื่อง" : "") + " จากไฟล์ " + primaryFile.name
+            : "อ่านด้วย AI (" + window.AiClient.describe(null, false) + ") จากข้อความ OCR ในเครื่องที่ปิดข้อมูลส่วนบุคคลแล้ว (ไม่ส่งรูป) จากไฟล์ " + primaryFile.name;
           usedRealAi = true;
         } catch (err) {
           warn("AI อ่านใบเสร็จไม่สำเร็จ (" + err.message + ") — ใช้ข้อมูลตัวอย่างแทนชั่วคราว");
@@ -435,7 +498,26 @@ var SAMPLE_VENDORS = [
       // อ่านยอดไม่ได้ → null (ไม่ใช่ NaN) เพื่อให้หน้าจอแสดง "-" และ rule engine ตอบ INVALID_AMOUNT
       var parsedAmount = parseFloat(aiData.confirmedAmount);
       var confirmedAmount = isFinite(parsedAmount) ? parsedAmount : null;
-      var confirmedDate = aiData.confirmedDate || "";
+      var confirmedDate = isIsoDate(aiData.confirmedDate) ? aiData.confirmedDate : "";
+      // ที่มาของวันที่ (เก็บไว้แยกผลที่ระบบอ่านเองกับที่ผู้ใช้กรอก ในงานวิจัย): ai / ocr / manual / previous / demo / null
+      var dateSource = !confirmedDate ? null
+        : keepFields ? "previous"
+        : usedRealAi ? "ai"
+        : (primaryOcrResult && aiModeNote.indexOf("OCR ในเครื่อง (ไม่ใช้ AI)") !== -1) ? "ocr" : "demo";
+      // อ่านวันที่ไม่ได้ (เช่น เขียนด้วยลายมือ) → ให้ผู้ใช้กรอกเองเฉพาะกรณีนี้ (เจ้าของโครงการ 2026-11-29)
+      // ข้ามได้ — ข้อระยะเวลาสัญญาจะเป็น "ยังไม่ได้ตรวจ"
+      if (!confirmedDate && !keepFields && files.length > 0) {
+        aiProcessingText.textContent = "อ่านวันที่ในใบเสร็จไม่ได้ — รอกรอกวันที่ด้านล่าง";
+        var manualDate = await askManualDate();
+        if (manualDate) {
+          confirmedDate = manualDate;
+          dateSource = "manual";
+          aiModeNote += " — วันที่ในใบเสร็จกรอกโดยผู้ใช้ (ระบบอ่านไม่ได้)";
+        } else {
+          aiModeNote += " — อ่านวันที่ในใบเสร็จไม่ได้ และผู้ใช้ข้ามการกรอก";
+        }
+        aiProcessingText.textContent = "กำลังตรวจสอบต่อ...";
+      }
       var confirmedCategory = aiData.confirmedCategory || "";
       var confirmedVendorName = aiData.confirmedVendorName || "";
 
@@ -444,9 +526,6 @@ var SAMPLE_VENDORS = [
       //    ฉบับแก้ไขแบบเพิ่มเอกสาร: ไฟล์เดิม (ข้อความ OCR + ประเภทที่เดาไว้แล้ว) ต่อด้วยไฟล์ใหม่
       aiProcessingText.textContent = "กำลังตรวจสอบความครบของเอกสารประกอบ...";
       var classificationNew = window.ReceiptPipeline.classifyAttachedFiles(ocrNew, documentTypesById, window.DocumentClassifier);
-      var stored = keepFields
-        ? await window.ReceiptRecheck.storedOcr(revision.ref, revision.data, documentNames)
-        : { files: [], classification: [] };
       var merged = window.ReceiptPipeline.revisionInputs(keepFields ? "append" : "replace", stored, ocrNew, classificationNew);
       var ocrByFile = merged.ocrByFile;
       var classification = merged.classification;
@@ -464,7 +543,8 @@ var SAMPLE_VENDORS = [
       // ชื่อโครงการที่อัปโหลด — เทียบกับชื่อผู้ซื้อบนหลักฐานการเงิน (ชื่อโครงการ โดย หัวหน้าโครงการ)
       var uploadProjectName = projectSelect.options[projectSelect.selectedIndex].textContent;
       var ruleCheckResult = await checkWithRuleEngine(fundSourceId, confirmedCategory, confirmedAmount, evidence, budget, summary,
-        confirmedDate || null, { name: uploadProjectName, ocrText: ocrTextCombined }, projectContract[projectId]);
+        confirmedDate || null, { name: uploadProjectName, ocrText: ocrTextCombined }, projectContract[projectId],
+        { taxInvoiceText: window.ReceiptPipeline.taxInvoiceText(ocrByFile, classification) }); // เลขผู้เสียภาษีผู้ซื้อ (ใบกำกับภาษีเต็มรูปแบบ)
 
       // 6) ถ้า verdictMode เป็น 'llm' (ค่าเริ่มต้น) ให้ LLM ตัดสิน pass/fail เองจากผล OCR + ระเบียบ แทน
       // ผลของ rule-engine ข้างบน (ซึ่งยังเก็บไว้ใน ruleCheck เพื่อเทียบ/ตรวจสอบย้อนหลังเสมอ) — เรียกไม่
@@ -493,6 +573,8 @@ var SAMPLE_VENDORS = [
         projectId: projectId,
         confirmedAmount: confirmedAmount,
         confirmedDate: confirmedDate,
+        // ai / ocr / manual (ผู้ใช้กรอกเพราะระบบอ่านไม่ได้) / previous (ฉบับแก้ไขใช้ของเดิม) / demo / null
+        dateSource: dateSource,
         confirmedCategory: confirmedCategory,
         confirmedVendorName: confirmedVendorName,
         status: finalStatus,
@@ -515,7 +597,11 @@ var SAMPLE_VENDORS = [
         // ผล LLM ดิบทั้งก้อน (null ถ้า verdictMode เป็น 'rule') — เก็บไว้เสมอตามข้อกำหนด "ห้ามทิ้ง"
         llmVerdict: window.LlmVerdict.record(llmResult),
         // ผล OCR ดิบของทุกไฟล์ที่แนบ (ข้อความ+confidence ทุกบรรทัด) — เก็บไว้เสมอไม่ว่าจะใช้ต่อสำเร็จหรือไม่
+        //   ตั้งแต่ 2026-11-29 เป็นข้อความที่ปิดข้อมูลส่วนบุคคลแล้ว (piiMaskVersion) ข้อความดิบไม่ออกจากเครื่อง
         ocrRaw: ocrByFile.map(function (f) { return { fileName: f.fileName, text: f.text, lines: f.lines }; }),
+        piiMaskVersion: window.PiiMask.VERSION,
+        // โหมดทดสอบ (localhost): ชื่อโครงการ/หัวหน้าโครงการบนเอกสารถูกแทนด้วยค่าสมมติ — แยกใบเหล่านี้ออกจากผลวิจัยจริงได้
+        testSubstitution: testMode ? { projectName: projectSelect.options[projectSelect.selectedIndex].textContent, researcher: window.TestMode.FAKE_RESEARCHER, lines: ocrNew.reduce(function (n, f) { return n + ((f.ocrResult && f.ocrResult.testSubstitutionCount) || 0); }, 0) } : null,
         // ประเภทเอกสารที่เดาได้ของแต่ละไฟล์ (heuristic, ดู js/document-classifier.js) — null = เดาไม่ได้
         documentClassification: classification,
         // null = โครงการยังไม่มีประมาณการ หรือไม่มีรายการไหนตรงกับหมวดที่อ่านได้ (ดู ruleCheck.reasonCode แยกสองกรณี)

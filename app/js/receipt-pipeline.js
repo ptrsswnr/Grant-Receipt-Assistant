@@ -15,17 +15,37 @@
 })(typeof self !== "undefined" ? self : this, function () {
   // ocrByFile: [{ fileName, text }] ของทุกไฟล์ที่แนบ — คืน [{ fileName, documentTypeId }], documentTypeId
   // เป็น null ถ้าเดาไม่ได้ (ดูคอมเมนต์ heuristic ใน document-classifier.js)
+  // ไฟล์เดียวอาจมีหลายเอกสาร (2026-11-29) — documentTypeIds คือทุกชนิดที่พบในไฟล์ (classifyDocuments),
+  // documentTypeId คือชนิดแรก (ใช้ที่เดิมที่ต้องการค่าเดียว เช่น files/{id}.documentTypeId)
   function classifyAttachedFiles(ocrByFile, documentTypesById, DocumentClassifier) {
     return ocrByFile.map(function (f) {
-      return { fileName: f.fileName, documentTypeId: DocumentClassifier.classifyDocument(f.text, documentTypesById) };
+      var ids = DocumentClassifier.classifyDocuments
+        ? DocumentClassifier.classifyDocuments(f.text, documentTypesById)
+        : [DocumentClassifier.classifyDocument(f.text, documentTypesById)].filter(Boolean);
+      return { fileName: f.fileName, documentTypeId: ids[0] || null, documentTypeIds: ids };
     });
+  }
+
+  function idsOf(c) {
+    if (!c) return [];
+    return Array.isArray(c.documentTypeIds) && c.documentTypeIds.length ? c.documentTypeIds : (c.documentTypeId ? [c.documentTypeId] : []);
   }
 
   // คืนรูปแบบ evidence ที่ js/rule-engine.js รับตรงๆ ({ documentTypeIds, attestationIds })
   function buildEvidence(ocrByFile, classification, DocumentClassifier) {
-    var documentTypeIds = classification.map(function (c) { return c.documentTypeId; }).filter(Boolean);
+    var documentTypeIds = [];
+    classification.forEach(function (c) { idsOf(c).forEach(function (id) { if (documentTypeIds.indexOf(id) === -1) documentTypeIds.push(id); }); });
     var attestationIds = DocumentClassifier.detectAttestations(ocrByFile.map(function (f) { return f.text; }));
     return { documentTypeIds: documentTypeIds, attestationIds: attestationIds };
+  }
+
+  // ข้อความ OCR ของเอกสารที่จำแนกเป็นใบกำกับภาษีเต็มรูปแบบ (ใช้ตรวจเลขผู้เสียภาษีของผู้ซื้อ — RuleEngine checkBuyerTaxId)
+  // ocrByFile/classification เรียงตรงกัน — ไม่มีใบกำกับภาษีเต็มรูปแบบ → null (ไม่ตรวจข้อนี้)
+  function taxInvoiceText(ocrByFile, classification) {
+    var texts = (classification || []).map(function (c, i) {
+      return idsOf(c).indexOf("tax-invoice-full") !== -1 ? ((ocrByFile[i] && ocrByFile[i].text) || "") : null;
+    }).filter(function (t) { return t !== null; });
+    return texts.length ? texts.join("\n") : null;
   }
 
   // เลือกผลสุดท้าย: verdictMode 'rule' ใช้ผลของ rule-engine ตรงๆ เสมอ; 'llm' ใช้ผลของ LLM เอง (binary
@@ -50,6 +70,7 @@
     budget_check: "ประมาณการ", cap_check: "ยอดเกินเพดาน", documents_check: "ขาดเอกสาร", attestations_check: "ขาดตราประทับ",
     project_check: "ชื่อโครงการไม่ตรง", project_mismatch: "ชื่อโครงการไม่ตรง", project_name_mismatch: "ชื่อโครงการไม่ตรง",
     period_check: "นอกระยะเวลาสัญญา", outside_contract_period: "นอกระยะเวลาสัญญา",
+    buyer_tax_check: "เลขผู้เสียภาษีผู้ซื้อไม่ใช่มหาวิทยาลัย",
   };
 
   function issueLabel(type) {
@@ -163,7 +184,7 @@
   }
 
   return {
-    classifyAttachedFiles: classifyAttachedFiles, buildEvidence: buildEvidence, decideVerdict: decideVerdict,
+    classifyAttachedFiles: classifyAttachedFiles, buildEvidence: buildEvidence, taxInvoiceText: taxInvoiceText, decideVerdict: decideVerdict,
     issueLabel: issueLabel, referenceNames: referenceNames, humanizeAdvice: humanizeAdvice,
     isRevisable: isRevisable, revisionInputs: revisionInputs, revisionSnapshot: revisionSnapshot,
   };

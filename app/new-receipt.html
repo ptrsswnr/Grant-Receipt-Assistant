@@ -19,6 +19,8 @@
 <script src="js/ai-config.local.js" defer onerror="console.warn('ai-config.local.js not found — AI receipt reading falls back to demo data (see js/ai-config.example.js)')"></script>
 <script src="js/ai-client.js" defer></script>
 <script src="js/ocr-client.js" defer></script>
+<script src="js/pii-mask.js" defer></script>
+<script src="js/test-mode.js" defer></script>
 <script src="js/document-classifier.js" defer></script>
 <script src="js/rule-engine.js" defer></script>
 <script src="js/llm-verdict.js" defer></script>
@@ -102,6 +104,17 @@
         <p class="help-text">ถ้าลงบันทึกรายรับ-จ่ายเงินโครงการไว้แล้ว ใส่ตัวเลขที่ลงไว้ ระบบจะเทียบกับยอดในใบเสร็จ (ข้อมูลนี้ไม่ได้มาจากใบเสร็จ จึงยังต้องกรอกเอง)</p>
       </div>
 
+      <!-- โหมดทดสอบ (เฉพาะ localhost — js/test-mode.js) -->
+      <div class="card" id="testModeCard" hidden>
+        <label class="row row-align-center" style="gap:8px; cursor:pointer;">
+          <input type="checkbox" id="testModeCheckbox" checked style="width:auto; flex:0 0 auto;">
+          <span class="text-small">
+            โหมดทดสอบ: ถือว่าชื่อโครงการบนเอกสารคือโครงการที่เลือก และหัวหน้าโครงการคือ ผศ.ดร.วิจัย หวังวิเคราะห์
+            (เอาติ๊กออกสำหรับใบที่ต้องการทดสอบชื่อโครงการผิด)
+          </span>
+        </label>
+      </div>
+
       <div class="card" id="privacyConsentCard" style="display:none;">
         <label class="row row-align-center" style="gap:8px; cursor:pointer;">
           <input type="checkbox" id="privacyConsentCheckbox" style="width:auto; flex:0 0 auto;">
@@ -128,6 +141,23 @@
     <div id="aiProcessing" class="section">
       <div class="card">
         <p class="text-body" id="aiProcessingText">กำลังอ่านข้อมูลจากใบเสร็จ...</p>
+      </div>
+    </div>
+
+    <!-- แสดงเฉพาะเมื่ออ่านวันที่ในใบเสร็จไม่ได้ (เช่น เขียนด้วยลายมือ) — js/new-receipt.js askManualDate() -->
+    <div class="section" id="manualDateSection" hidden>
+      <div class="card">
+        <h2>ระบบอ่านวันที่ในใบเสร็จไม่ได้</h2>
+        <p class="text-body">OCR อ่านวันที่บนเอกสารไม่ออก (เช่น เขียนด้วยลายมือ) กรุณากรอกวันที่ตามเอกสาร เพื่อตรวจว่าอยู่ในระยะเวลาสัญญาของโครงการ</p>
+        <div class="field">
+          <label for="manualDateInput">วันที่ในใบเสร็จ</label>
+          <input type="date" id="manualDateInput">
+        </div>
+        <div class="banner banner--error" id="manualDateWarning" style="display:none;"></div>
+        <div class="row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-secondary btn-md" id="manualDateSkip">ข้าม (ไม่ตรวจระยะเวลาสัญญา)</button>
+          <button type="button" class="btn btn-primary btn-md" id="manualDateSubmit">ใช้วันที่นี้ตรวจต่อ</button>
+        </div>
       </div>
     </div>
   </section>

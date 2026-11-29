@@ -12,11 +12,21 @@
   else root.LlmVerdict = api;
 })(typeof self !== "undefined" ? self : this, function (root) {
   // เพิ่มเลขนี้ทุกครั้งที่แก้ข้อความ prompt — บันทึกไว้กับทุกผลตรวจ เพื่อย้อนดูว่าผลแต่ละใบมาจาก prompt เวอร์ชันไหน
-  var PROMPT_VERSION = "1.7.0";
+  var PROMPT_VERSION = "1.9.2";
+
+  // เลขผู้เสียภาษีของมหาวิทยาลัย — ค่าเดียวกับ RuleEngine.UNIVERSITY_TAX_ID (ใส่ตรงนี้ด้วยเพื่อให้ prompt สร้างได้แม้ไม่มี rule engine)
+  var UNIVERSITY_TAX_ID = "0994000209983";
 
   function ruleEngine() {
     if (root && root.RuleEngine) return root.RuleEngine;
     try { return typeof require === "function" ? require("./rule-engine.js") : null; } catch (e) { return null; }
+  }
+
+  // ข้อความ OCR ที่ส่งมาถูกปิดข้อมูลส่วนบุคคลแล้ว (js/pii-mask.js) — บอก LLM ว่าป้ายแต่ละแบบหมายถึงอะไร
+  function piiNote() {
+    var pm = (root && root.PiiMask) || null;
+    if (!pm) { try { pm = typeof require === "function" ? require("./pii-mask.js") : null; } catch (e) { pm = null; } }
+    return pm ? pm.PROMPT_NOTE : "";
   }
 
   function money(n) {
@@ -188,6 +198,7 @@
       "  - ต้องกรอก cap_check.result ทุกครั้ง ห้ามเป็น null",
       "  - ถ้าเป็นเพดาน \"ต่อครั้ง\" (เพดานตามจริงหรือเหมาจ่ายที่ไม่มีหน่วย): ยอดใบเสร็จมากกว่าเพดาน → \"over\", ไม่เกิน → \"within\"",
       "  - ถ้าเพดานมีหน่วย (ต่อคน ต่อมื้อ ต่อคืน ต่อวัน ต่อกม. ต่อชม.) หรือเป็น \"ไม่มีเพดานกลาง\" → \"not_applicable\" (ข้อ 1 ตรวจแทนแล้ว)",
+      "    หน่วยที่มีคำว่าคนอยู่ด้วย เช่น \"บาท ต่อ คน/ครั้ง\" ถือว่ามีหน่วย → \"not_applicable\" ห้ามเทียบยอดรวมของทั้งใบกับเพดานต่อคน (ใบเดียวอาจจ่ายหลายคน)",
       "ข้อ 3 เอกสารแนบ (documents_check):",
       "  - required = เอกสารบังคับตาม \"ชุดเอกสารของหมวดนี้\" ด้านบนเท่านั้น (ข้อที่มีหลายแบบ นับเป็นหนึ่งรายการ) ห้ามเพิ่มเอกสารอื่น",
       "  - แต่ละรายการใน required: ถ้าพบในข้อความ OCR ใส่ใน found พร้อม quote = ข้อความ OCR ที่เป็นหลักฐาน (คัดลอกมาตรงๆ); ถ้าหาไม่พบ ใส่ใน missing",
@@ -211,10 +222,16 @@
       "  - วันที่ในใบเสร็จต้องอยู่ในระยะเวลาสัญญาของโครงการด้านบน (นับวันเริ่มและวันสิ้นสุดด้วย)",
       "  - receipt_date = วันที่ในใบเสร็จแบบ ค.ศ. YYYY-MM-DD (ใช้ \"วันที่ในใบเสร็จ\" ด้านบน ถ้าอ่านไม่ได้ให้หาจากข้อความ OCR; ปี พ.ศ. ให้ลบ 543)",
       "  - อยู่ในช่วง → \"within\"; ก่อนวันเริ่มหรือหลังวันสิ้นสุด → \"outside\"; ไม่มีวันที่หรือไม่มีระยะเวลาสัญญา → \"unknown\" (ไม่ถือว่าผิด)",
-      "ตัดสิน: verdict = \"pass\" ก็ต่อเมื่อ ข้อ 1 เป็น within หรือ averaged, ข้อ 2 เป็น within หรือ not_applicable, ข้อ 3 และข้อ 4 เป็น complete, ข้อ 5 ไม่ใช่ mismatch และข้อ 6 ไม่ใช่ outside",
+      "ข้อ 7 เลขประจำตัวผู้เสียภาษีของผู้ซื้อ (buyer_tax_check):",
+      "  - ใช้กับใบกำกับภาษีเต็มรูปแบบเท่านั้น (ใบเสร็จรับเงิน/ใบกำกับภาษีที่มีช่องชื่อและที่อยู่ลูกค้า) ใบเสร็จทั่วไป ใบกำกับภาษีอย่างย่อ ใบสำคัญรับเงิน หรือไม่มีใบกำกับภาษี → \"not_applicable\"",
+      "  - ผู้ซื้อต้องเป็นมหาวิทยาลัยแม่ฟ้าหลวง เลขประจำตัวผู้เสียภาษี " + UNIVERSITY_TAX_ID + " (เลขนี้ไม่ถูกปิดในข้อความ OCR เลข 13 หลักอื่นถูกปิดเป็น [เลขประจำตัว 13 หลัก])",
+      "  - วิธีตรวจ: ค้นตัวเลข " + UNIVERSITY_TAX_ID + " ในข้อความ OCR ทุกบรรทัดของใบกำกับภาษี มักอยู่ในส่วนลูกค้า ใกล้คำว่า รหัสลูกค้า / Customer / TAX ID (OCR อาจอ่าน TAX ID เป็น TAX TD และตัวเลขอาจเพี้ยน 1–2 หลัก)",
+      "  - เลขผู้เสียภาษีของผู้ขาย (ร้านค้า/บริษัท) เป็นเลขอื่นเสมอ ไม่เกี่ยวกับข้อนี้ — ห้ามใช้เลขของผู้ขายเป็น quote และห้ามสรุปว่าไม่พบเพราะเห็นเลขของผู้ขาย",
+      "  - quote = บรรทัด OCR ที่มีเลข " + UNIVERSITY_TAX_ID + " (คัดลอกมาตรงๆ) พบ → \"match\"; ค้นครบทุกบรรทัดแล้วไม่มีเลขนี้เลย (ไม่มีเลขผู้ซื้อ หรือเลขผู้ซื้อเป็นเลขอื่น/[เลขประจำตัว 13 หลัก]) → \"not_found\"",
+      "ตัดสิน: verdict = \"pass\" ก็ต่อเมื่อ ข้อ 1 เป็น within หรือ averaged, ข้อ 2 เป็น within หรือ not_applicable, ข้อ 3 และข้อ 4 เป็น complete, ข้อ 5 ไม่ใช่ mismatch, ข้อ 6 ไม่ใช่ outside และข้อ 7 ไม่ใช่ not_found",
       "ข้อใดไม่ผ่าน → verdict = \"fail\" และเขียน issues ข้อละหนึ่งรายการต่อทุกข้อที่ไม่ผ่าน (ห้ามเขียนว่าเกินประมาณการเมื่อข้อ 1 เป็น averaged)",
-      "issues: type ใช้ชื่อข้อที่ไม่ผ่าน (budget_check, cap_check, documents_check, attestations_check, project_check, period_check)",
-      "recommendation: บอกวิธีแก้ตามระเบียบเท่านั้น (แนบเอกสาร/ขอประทับตราที่ขาด, ยอดเกินเพดานให้เบิกไม่เกินเพดานหรือชี้แจงขออนุมัติ, ชื่อโครงการไม่ตรงให้ตรวจว่าอัปโหลดถูกโครงการหรือขอให้ผู้ขายแก้ชื่อผู้ซื้อ, นอกระยะเวลาสัญญาให้ตรวจวันที่ในใบเสร็จ เพราะเบิกได้เฉพาะค่าใช้จ่ายในระยะเวลาสัญญา)",
+      "issues: type ใช้ชื่อข้อที่ไม่ผ่าน (budget_check, cap_check, documents_check, attestations_check, project_check, period_check, buyer_tax_check)",
+      "recommendation: บอกวิธีแก้ตามระเบียบเท่านั้น (แนบเอกสาร/ขอประทับตราที่ขาด, ยอดเกินเพดานให้เบิกไม่เกินเพดานหรือชี้แจงขออนุมัติ, ชื่อโครงการไม่ตรงให้ตรวจว่าอัปโหลดถูกโครงการหรือขอให้ผู้ขายแก้ชื่อผู้ซื้อ, นอกระยะเวลาสัญญาให้ตรวจวันที่ในใบเสร็จ เพราะเบิกได้เฉพาะค่าใช้จ่ายในระยะเวลาสัญญา, ไม่พบเลขผู้เสียภาษีของมหาวิทยาลัยให้ขอใบกำกับภาษีใหม่ในนามมหาวิทยาลัย)",
       "  ห้ามแนะนำให้เปลี่ยนหมวดค่าใช้จ่ายเพื่อเลี่ยงเพดาน — หมวดต้องตรงกับสิ่งที่ซื้อจริง",
     ].join("\n");
   }
@@ -251,6 +268,7 @@
       "- ระยะเวลาสัญญา: " + contractText(extra.contract),
       "",
       "ข้อความที่อ่านได้ด้วย OCR จากไฟล์ที่แนบทั้งหมด (อาจมีจุดที่ OCR ไม่มั่นใจ ใช้วิจารณญาณ):",
+      piiNote(),
       ocrText || "(ไม่มีข้อความ OCR — ไม่ได้แนบไฟล์หรือ OCR อ่านไม่สำเร็จ)",
       "",
       checklistText(),
@@ -265,6 +283,7 @@
         '"attestations_check": {"required": ["<ตรา>"], "found": [{"name": "<ตรา>", "quote": "<บรรทัด OCR>"}], "missing": ["<ตรา>"], "result": "complete" หรือ "missing"}, ' +
         '"project_check": {"quote": "<บรรทัด OCR ชื่อผู้ซื้อ/ชื่อโครงการ หรือ null>", "result": "match" หรือ "mismatch" หรือ "not_found"}, ' +
         '"period_check": {"receipt_date": "<YYYY-MM-DD หรือ null>", "result": "within" หรือ "outside" หรือ "unknown"}, ' +
+        '"buyer_tax_check": {"quote": "<บรรทัด OCR ที่มีเลขผู้เสียภาษีของผู้ซื้อ หรือ null>", "result": "match" หรือ "not_found" หรือ "not_applicable"}, ' +
         '"verdict": "pass" หรือ "fail", "issues": [{"type": "...", "description": "..."}], ' +
         '"rule_refs": ["<รหัสอ้างอิงในวงเล็บเหลี่ยมด้านบนเท่านั้น>"], "recommendation": "คำแนะนำวิธีแก้เป็นภาษาไทย"}',
     ];
@@ -294,6 +313,12 @@
   function cleanPeriodCheck(c) {
     if (!c || typeof c !== "object") return null;
     return { receipt_date: isoDay(c.receipt_date), result: PERIOD_RESULTS.indexOf(c.result) !== -1 ? c.result : null };
+  }
+
+  var BUYER_TAX_RESULTS = ["match", "not_found", "not_applicable"];
+  function cleanBuyerTaxCheck(c) {
+    if (!c || typeof c !== "object") return null;
+    return { quote: c.quote != null && c.quote !== "" ? String(c.quote) : null, result: BUYER_TAX_RESULTS.indexOf(c.result) !== -1 ? c.result : null };
   }
 
   var CAP_RESULTS = ["within", "over", "not_applicable", "not_in_rules"];
@@ -338,6 +363,7 @@
     if (checks.attestations_check && checks.attestations_check.result === "missing") failed.push("attestations_check");
     if (checks.project_check && checks.project_check.result === "mismatch") failed.push("project_check");
     if (checks.period_check && checks.period_check.result === "outside") failed.push("period_check");
+    if (checks.buyer_tax_check && checks.buyer_tax_check.result === "not_found") failed.push("buyer_tax_check");
     return failed;
   }
 
@@ -409,6 +435,29 @@
     return { check: { receipt_date: check.receipt_date, result: "outside" }, rejected: { receipt_date: check.receipt_date, result: "within" } };
   }
 
+  // ─── ตรวจเลขผู้เสียภาษีของผู้ซื้อ (1.9.0) ───
+  // โมเดลตอบ "match" แต่ quote ของมันเองไม่มีเลขของมหาวิทยาลัย (ยอมให้ OCR เพี้ยนไม่เกิน 2 หลัก) → "not_found"
+  // (ผลเดิมใน buyer_tax_rejected) ทางเดียวเหมือน guard อื่น ใช้แค่ quote ของโมเดลเอง ไม่ใช้ผล rule engine
+  function guardBuyerTaxEvidence(check) {
+    var RE = ruleEngine();
+    if (!check || check.result !== "match" || !RE) return { check: check, rejected: null };
+    if (check.quote && RE.findUniversityTaxId(check.quote)) return { check: check, rejected: null };
+    return { check: { quote: check.quote, result: "not_found" }, rejected: { quote: check.quote, result: "match" } };
+  }
+
+  // ─── เพดานที่มีหน่วย (1.9.2) ───
+  // โมเดลกรอก unit เองว่าเพดานเป็น "ต่อคน/ต่อมื้อ/..." แต่ยังตอบ "over" โดยเทียบยอดรวมทั้งใบ (ใบ 004: 2 คน คนละ 100 = 200
+  // เทียบกับเพดาน 100 บาทต่อคน) — prompt สั่งว่ากรณีนี้ต้องเป็น not_applicable จึงเปลี่ยนตาม unit ที่โมเดลกรอกเอง
+  // (ผลเดิมเก็บใน cap_rejected) ทางเดียวเหมือน guard อื่น ไม่ใช้ผล rule engine
+  var PER_UNIT = /ต่อ\s*(คน|มื้อ|คืน|วัน|กม|กิโล|ชม|ชั่วโมง|หน่วย)|\/\s*(คน|มื้อ|คืน|วัน|กม|ชม)/;
+  function guardCapUnit(check) {
+    if (!check || check.result !== "over" || !check.unit || !PER_UNIT.test(String(check.unit))) return { check: check, rejected: null };
+    var fixed = {};
+    Object.keys(check).forEach(function (k) { fixed[k] = check[k]; });
+    fixed.result = "not_applicable";
+    return { check: fixed, rejected: { unit: check.unit, cap: check.cap, amount: check.amount, result: "over" } };
+  }
+
   // คืน { verdict, verdict_reported, failed_checks, issues, rule_refs, recommendation, budget_check, cap_check,
   //       documents_check, attestations_check, raw, model, promptVersion, durationMs, error }
   // verdict: ถ้า LLM ตอบ pass แต่เช็กลิสต์ของมันเองมีข้อไม่ผ่าน จะเปลี่ยนเป็น fail (ยึดผลรายข้อของ LLM เอง
@@ -434,6 +483,7 @@
         attestations_check: cleanCompleteness(parsed.attestations_check),
         project_check: cleanProjectCheck(parsed.project_check),
         period_check: cleanPeriodCheck(parsed.period_check),
+        buyer_tax_check: cleanBuyerTaxCheck(parsed.buyer_tax_check),
       };
       var guarded = guardAttestationEvidence(checks.attestations_check, chainAttestations(ruleSet || {}, extra && extra.category));
       checks.attestations_check = guarded.check;
@@ -441,6 +491,10 @@
       checks.project_check = projectGuard.check;
       var periodGuard = guardPeriodEvidence(checks.period_check, extra && extra.contract);
       checks.period_check = periodGuard.check;
+      var capGuard = guardCapUnit(checks.cap_check);
+      checks.cap_check = capGuard.check;
+      var buyerGuard = guardBuyerTaxEvidence(checks.buyer_tax_check);
+      checks.buyer_tax_check = buyerGuard.check;
       var issues = Array.isArray(parsed.issues) ? parsed.issues.slice() : [];
       if (projectGuard.rejected) {
         issues.push({ type: "project_check", description: "ชื่อโครงการในเอกสาร (\"" + projectGuard.rejected.quote + "\") ไม่ตรงกับโครงการ \"" + extra.projectName +
@@ -449,6 +503,10 @@
       if (periodGuard.rejected) {
         issues.push({ type: "period_check", description: "ใบเสร็จลงวันที่ " + periodGuard.rejected.receipt_date + " อยู่นอกระยะเวลาสัญญา (" +
           contractText(extra.contract) + ") เบิกได้เฉพาะค่าใช้จ่ายในระยะเวลาสัญญา" });
+      }
+      if (buyerGuard.rejected) {
+        issues.push({ type: "buyer_tax_check", description: "ไม่พบเลขประจำตัวผู้เสียภาษีของมหาวิทยาลัย (" + UNIVERSITY_TAX_ID +
+          ") ในใบกำกับภาษีเต็มรูปแบบ กรุณาขอให้ผู้ขายออกใบกำกับภาษีใหม่ในนามมหาวิทยาลัยแม่ฟ้าหลวง" });
       }
       guarded.rejected.forEach(function (f) {
         // ข้อความถึงผู้ใช้บอกแค่ว่าขาดตรา — หลักฐานที่ AI อ้างผิดเก็บไว้ใน attestations_rejected สำหรับงานวิจัย
@@ -472,6 +530,9 @@
         project_rejected: projectGuard.rejected,
         period_check: checks.period_check,
         period_rejected: periodGuard.rejected,
+        buyer_tax_check: checks.buyer_tax_check,
+        buyer_tax_rejected: buyerGuard.rejected,
+        cap_rejected: capGuard.rejected,
         raw: text,
         model: AiClient.modelName(opts.config, false),
         promptVersion: PROMPT_VERSION,
@@ -494,6 +555,8 @@
       documents_check: llm.documents_check || null, attestations_check: llm.attestations_check || null,
       project_check: llm.project_check || null, project_rejected: llm.project_rejected || null,
       period_check: llm.period_check || null, period_rejected: llm.period_rejected || null,
+      buyer_tax_check: llm.buyer_tax_check || null, buyer_tax_rejected: llm.buyer_tax_rejected || null,
+      cap_rejected: llm.cap_rejected || null,
       raw: llm.raw, model: llm.model, promptVersion: llm.promptVersion, durationMs: llm.durationMs, error: llm.error,
     };
   }

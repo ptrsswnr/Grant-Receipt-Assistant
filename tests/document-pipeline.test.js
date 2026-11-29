@@ -32,7 +32,7 @@ function fakeAi(answers) {
 const NO_AI = { isConfigured: () => false, modelName: () => null };
 
 const pages = [
-  { page: 1, text: "ใบเสร็จรับเงิน/ใบกำกับภาษีเต็มรูปแบบ ร้านเครื่องเขียนสยาม รวมทั้งสิ้น 3,200.00 จ่ายแล้ว" },
+  { page: 1, text: "ใบเสร็จรับเงิน/ใบกำกับภาษีเต็มรูปแบบ ผู้ซื้อ มหาวิทยาลัยแม่ฟ้าหลวง เลขประจำตัวผู้เสียภาษี 0994000209983 ร้านเครื่องเขียนสยาม รวมทั้งสิ้น 3,200.00 จ่ายแล้ว" },
   { page: 2, text: "(ต่อ) รายการสินค้า หน้า 2" },
   { page: 3, text: "รูปถ่ายพัสดุ ณ เวลาที่ตรวจรับ ตรวจรับพัสดุ" },
   { page: 4, text: "ใบสำคัญรับเงิน วจ.1 นายสมชาย ค่าตอบแทน 500.00" },
@@ -139,7 +139,7 @@ test("LLM grouping may share one supporting document between items, but each ite
 
 test("evaluateGroup runs the same rule engine / LLM verdict as single uploads, with the estimate and evidence from the group", async () => {
   const groupDocs = [
-    { pageFrom: 1, pageTo: 1, documentTypeId: "tax-invoice-full", text: "ใบเสร็จ จ่ายแล้ว", extraction: { receipt: { amount: 3200, date: "2026-11-01", vendorName: "ร้าน", category: "ค่าวัสดุสำนักงาน" } } },
+    { pageFrom: 1, pageTo: 1, documentTypeId: "tax-invoice-full", text: "ใบเสร็จ จ่ายแล้ว ผู้ซื้อ มหาวิทยาลัยแม่ฟ้าหลวง Tax ID 0994000209983", extraction: { receipt: { amount: 3200, date: "2026-11-01", vendorName: "ร้าน", category: "ค่าวัสดุสำนักงาน" } } },
     { pageFrom: 2, pageTo: 2, documentTypeId: "inspection-photos", text: "รูปถ่ายพัสดุ ตรวจรับพัสดุ", extraction: { fields: {} } },
   ];
   const estimate = [{ id: "line001", itemName: "ค่าวัสดุสำนักงาน", total: 10000, spentBefore: 2000, ruleCategory: "ค่าวัสดุสำนักงาน" }];

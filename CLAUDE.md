@@ -19,7 +19,7 @@ Read `SCOPE.md` and `BACKLOG.md` before assuming a feature is real vs. mocked/de
 - **Deploy Firestore rules**: `firebase deploy --only firestore:rules` (add `,storage:rules` to include Storage rules too — see "Deploying rules" below for why that one's normally skipped).
 - **Deploy Firestore indexes**: `firebase deploy --only firestore:indexes` (needed after adding a new collection-group query — see "Firestore data model" below).
 - **Deploy the live site**: `firebase deploy --only hosting` — `firebase.json`'s `hosting.public` is `"app"`, deploying straight to https://grant-receipt-assistant.web.app (the README's "Live app" link). Not otherwise documented in this file before now; no CI/CD wired up, so this is a manual step.
-- **Run the tests**: `node --test tests/rule-engine.test.js tests/budget-parser.test.js tests/budget-file-reader.test.js tests/eval.test.js tests/proxy.test.js tests/ocr-client.test.js tests/document-classifier.test.js tests/llm-verdict.test.js tests/receipt-pipeline.test.js tests/batch-lib.test.js tests/document-pipeline.test.js tests/bundle-lib.test.js` (Node's built-in runner, no `package.json`/install needed — rule tests run against the real 2570 `ruleItems` in `app/js/data.js`). Pass file paths explicitly; `node --test tests/` fails on Windows.
+- **Run the tests**: `node --test tests/rule-engine.test.js tests/budget-parser.test.js tests/budget-file-reader.test.js tests/eval.test.js tests/proxy.test.js tests/ocr-client.test.js tests/document-classifier.test.js tests/llm-verdict.test.js tests/receipt-pipeline.test.js tests/batch-lib.test.js tests/document-pipeline.test.js tests/bundle-lib.test.js tests/pii-mask.test.js` (Node's built-in runner, no `package.json`/install needed — rule tests run against the real 2570 `ruleItems` in `app/js/data.js`). Pass file paths explicitly; `node --test tests/` fails on Windows.
 - **Local Thai OCR (research only, not part of the app)**: `research/ocr/` runs iApp's OpenThai 2.0 OCR Text (4 MB ONNX, CPU-only, Apache-2.0; recommended by the project owner's thesis advisor) fully offline. Run `research/ocr/.venv/Scripts/python research/ocr/read_receipt.py <image-or-pdf>` — it prints each line with its confidence and writes `research/ocr/output/<file>.json`. The venv, the model, `samples/` and `output/` are gitignored (receipts can contain personal data). To rebuild on a fresh machine: `python -m venv .venv`, then `pip install onnxruntime opencv-python-headless pyclipper numpy pillow pypdfium2 huggingface_hub`, then `hf download iapp/OpenThai2.0-OCR-Text --local-dir OpenThai2.0-OCR-Text`. OCR returns plain lines, not fields, so amount, date and vendor still need a separate extraction step.
 - **Evaluation harness (thesis Phase 4)**: `node research/eval/run-eval.js <cases.csv> [--baseline] [--show-prompt <id>]` compares rule-engine verdicts (and optionally an LLM-only baseline) with finance officers' verdicts; see `research/eval/README.md`. Real cases go in the gitignored `research/eval/data/`.
 - **Batch runner (thesis Paper 1, Stage B)**: `node research/batch/run-batch.js <cases-dir> [--verdict-mode llm|rule]` runs many receipt cases through the same app modules as the live site and writes JSON+CSV to `research/batch/output/`; see `research/batch/README.md`. Real cases go in the gitignored `research/batch/data/`. `node research/batch/run-bundle.js <cases-dir> [--verdict-mode llm|rule]` does the same for whole-project scanned files (Stage C).
@@ -569,6 +569,92 @@ Both rule sets are **owner-scoped** locally (`request.auth.uid` must match the `
 - **Checking:** same rule engine / LLM / `decideVerdict` as upload. The estimate subtracts this receipt's old amount from its old line (`ReceiptStore.estimateExcluding`, now shared with re-check).
 - **Saved:** the receipt is updated in place. The previous result goes into `verdictHistory` via `ReceiptPipeline.revisionSnapshot` (`kind: "revision"`, `revision`, `revisionMode`, old status/explanation/ruleCheck/llmVerdict/fields, and `ocrRaw` text only, no line confidences, to stay under Firestore's 1 MB doc limit). New fields: `revisionCount`, `revisedAt`; new `files` docs carry `revision`. `ocrRaw` now holds every file used in the check. No rule change needed (owner write covers update).
 - **Verified:** tests (pure helpers) and in the browser on the owner's project: buttons appear on both ต้องแก้ไข receipts, the revise page shows the old result and the two modes, stored OCR loads for a scanned-import receipt, and the estimate exclusion is correct (9,957.94 → 5,210.28 on line011). A real submission (Drive upload + live write) was not run.
+
+## Personal data masked before anything leaves the machine — 2026-11-29 (prompt 1.8.0, pipeline prompt 1.1.0)
+
+- **Why:** the owner asked how to check unredacted documents without leaking ID-card data. Until now, the receipt image went to the vision model, all OCR text (ID-card pages included) went to the verdict LLM, and raw OCR text was stored in Firestore (`ocrRaw`, `importBatches/pages`).
+- **`app/js/pii-mask.js` (UMD, `VERSION` 1.1.0)** masks OCR text right after the local OCR, before any AI call or Firestore write. All of it is regex heuristics, so heavily garbled OCR can still slip through.
+  - **13-digit numbers** (ID card or tax ID, grouped or not, no checksum check) become `[เลขประจำตัว 13 หลัก]`.
+  - **Phone numbers, emails and bank accounts** become a placeholder (`[เบอร์โทร]` and so on). A 10–12-digit number counts as an account only on a line containing "บัญชี".
+  - **Birth dates** (after เกิดวันที่/Date of Birth) become `[ปิดไว้]`.
+  - **Addresses** become `[ที่อยู่]`, from the first address part to the end of the line. Any company name before it is kept.
+  - **Names** with a title (นาย/นาง/นางสาว/ผศ./ดร. ..., Mr./Mrs.) or after ข้าพเจ้า/ชื่อ-สกุล become `[บุคคล-A]`. The same spelling gets the same label within a session (one receipt, or one imported file), so the LLM can still match the payee to the ID-card holder.
+- **Kept unmasked (1.1.0, owner's decision):** the university's tax ID `0994000209983` (`PiiMask.KEEP_NUMBERS`). It is public, and the buyer's tax ID on an invoice must be checked against it. Abbreviations such as จ./อ./ต. preceded by a Thai letter or dot (company names like "เจ.ไอ.บี.") and "ต.ค." (October) do not count as address words.
+- **ID-card pages** are detected by card words plus an issue or expiry date, and are replaced by a summary: holder label, whether the number is present, expiry as ISO or ตลอดชีพ, and whether the "สำเนาถูกต้อง" certification is present. The summary contains the `id-card-copy` document name, so the classifier still finds it. If a card is copied onto a voucher or receipt page, that page is masked line by line and the summary is appended. Masking is idempotent: already-masked text and summaries pass through unchanged.
+- **Never masked:** company names, project names (only the person after "โดย"), amounts, receipt dates and stamps. Checked on the owner's receipt001 and receipt003: same document classes, same stamps, same project-name result. Raw text there had 7 thirteen-digit numbers and 3 phone numbers; none were left after masking.
+- **Callers:**
+  - `new-receipt.js`: masks inside `ocrAllFiles`, with one session per upload. Append revisions continue the labels from `storedOcr`'s `maskSession`. Receipts store `piiMaskVersion`.
+  - `batch-import.js`: one session per file. Pages stored in `importBatches/pages` are masked, and batches store `piiMaskVersion`.
+  - `ReceiptRecheck.storedOcr`: masks stored text every time, so old receipts saved with raw text are masked before re-check and revision.
+  - `research/batch/lib.js` and `bundle-lib.js`: mask both real OCR results and prepared `ocrText`/`pages`. `runMeta` records `piiMaskVersion`.
+- **No images to AI by default:** `receipt-ai.js` reads fields from the masked OCR text with the main model (`vision: false`). An image is sent only with `window.PRIVACY_CONFIG = { sendImagesToAi: true }`. `new-receipt.js` therefore refuses an upload with files when local OCR is not running, and the live site cannot upload without the user's local OCR server.
+- **Prompts:** `PiiMask.PROMPT_NOTE` tells the model what the placeholders mean and not to report masked data as missing. It is used in `llm-verdict.js` (prompt 1.8.0), `document-pipeline.js` split and extract (1.1.0) and `receipt-ai.js`.
+- **Old data masked in place (2026-11-29, owner's request):** the owner's Firestore records were rewritten with `PiiMask.maskDeep` (pii-mask 1.1.0). It masks every string in plain objects and arrays, keeps Timestamps and other values, and edits JSON strings (raw LLM replies) only when something in them is masked.
+  - **What was rewritten:** receipts' `ocrRaw`, `verdictHistory`, `llmVerdict` and `aiExplanation`, and the import batch's `pages`. Changed receipts got `piiMaskVersion` and `piiMaskedAt`.
+  - **Not rewritten:** `status` and every other field (the script refused any change to `status`).
+  - **Results:**
+    - 0 other 13-digit numbers, phone numbers or titled names are left; the university tax ID is still present (14 occurrences).
+    - A no-save re-check of receipt001–003 gave the same results.
+  - The script was a one-off run in the browser; it is not in the repo. The raw text is gone for good.
+- **Not done:**
+  - Original files on Google Drive are still unmasked; option: black out OCR boxes before upload.
+  - Names without a title or label, and English names on non-card pages without Mr./Mrs., are not caught.
+
+## Pre-approval not checked (rule set 2570.9), several documents in one file — 2026-11-29
+
+- **Committee pre-approval is no longer checked** (owner: "อันนี้ไม่ต้องตรวจ"). All 6 `committee-pre-approval` steps in `data.js` (honorarium, research assistant, both travel chains, service hire, equipment) are now `required: false`, with a note saying so. The rule set is **2570.9**.
+  - **Live Firestore** gets this only when an **admin** account presses "อัปเดตเฉพาะระเบียบ/กฎ" on `seed.html`. The owner's usual Chrome account is not an admin (it got permission-denied).
+  - The synthetic `bundles.example` voucher item now expects ผ่าน.
+- **One file, several documents:** `DocumentClassifier.classifyDocuments(text, types)` returns every type that has a *heading line*, i.e. a keyword within 12 characters of the start of a line after leading punctuation. A keyword in mid-sentence, such as "...ไม่สามารถออกใบเสร็จรับเงินได้", does not count. If no line is a heading, it falls back to the old whole-text `classifyDocument`.
+  - `ReceiptPipeline.classifyAttachedFiles` now returns `{ fileName, documentTypeId (first), documentTypeIds }`.
+  - `buildEvidence` and `taxInvoiceText` use the union of `documentTypeIds`, falling back to `documentTypeId` for old records.
+- **Re-check re-detects document types** for single-upload receipts (`ocrRaw`) from the stored text, and saves `providedDocumentTypeIds` and `documentClassification`; the previous value goes into `verdictHistory`. Scanned-import receipts keep the types from the split stage.
+- **Receipt dates OCR cannot read** (e.g. handwritten), owner's decision: `new-receipt.html` step 2 shows `#manualDateSection` (date input, plus "ข้าม") **only** when the read date is not ISO `YYYY-MM-DD`, files were attached, and this is not an append revision. `askManualDate()` waits for the user.
+  - Receipts store `dateSource`: `ai` / `ocr` / `manual` / `previous` / `demo` / null. `aiModeNote` says when the date was typed or skipped.
+  - Skipping leaves the date empty, so the contract-period check is reported as not checked.
+  - Scanned-project import has no such prompt.
+  - Recorded as a thesis limitation in `research/prompt-log.md` §3, with Typhoon OCR as an untried alternative.
+
+## Split satang, ID-card dates, per-person caps — 2026-11-29 (prompt 1.9.2, document-pipeline prompt 1.2.0, pii-mask 1.3.0)
+
+- **Found on receipt004** (volunteer compensation, 2 vouchers of ฿100 each plus ID card copies in one PDF): the amount was read as ฿10,000 and the date as an ID-card date, so it came out "outside the contract".
+- **Amounts:** OCR splits "100.00" into the lines "100" and "00". `OcrClient.extractFields` now joins them back (`joinSplitSatang`). The field-reading prompts (`receipt-ai.js`, `document-pipeline.js` extract) explain this, tell the model to cross-check against the amount in words, and to sum the vouchers of different payees (a duplicate copy counts once).
+- **Dates:** the prompts say never to use the birth, issue or expiry date from an ID card, and to answer null if the receipt's own date can't be found.
+- **pii-mask 1.3.0:**
+  - The birth-date line is matched without the tone mark ("เกิดวันที").
+  - A page with a 13-digit number plus a birth line counts as an ID card even when OCR missed the card heading.
+  - Bare date lines within 4 lines of a birth line become `[วันที่บนสำเนาบัตร]`, on every path including re-masking stored text. The expiry date stays in the card summary.
+  - Masking stored `lines` arrays must use `maskLines` (context), not `maskDeep` (each string alone).
+- **LLM prompt 1.9.2:** a cap unit containing "คน" (e.g. "บาท ต่อ คน/ครั้ง") counts as a per-unit cap, so the result is not_applicable. `guardCapUnit` turns an "over" whose own unit is per person/meal/night/day/km/hour into not_applicable; the original is kept in `cap_rejected`.
+- **receipt004 corrected by hand:** ฿200 and 2025-09-06, with old values in `amountCorrections`/`dateCorrections`. It was re-checked and saved. Both checkers now agree on within contract, within estimate, missing committee pre-approval and missing paid stamp.
+- **Known limit still open:** one PDF holding several documents gets one document type. receipt004 is classified as `id-card-copy` only, so the rule engine also reports the voucher (วจ.1/วจ.6) as missing; the LLM reads every page and does not.
+
+## Test mode for real documents (localhost only) — 2026-11-29
+
+- **Why:** the owner tests with real documents made out to their real project, not to the test project in the web app ("การทดลองที่1"). For these tests the owner asked to assume the project name on the documents is the web project, with the project head replaced by the made-up name "ผศ.ดร.วิจัย หวังวิเคราะห์". The exception is a receipt uploaded specifically to test a wrong project name.
+- **`app/js/test-mode.js` (UMD):** `applyToOcrResult(ocrResult, projectName)` rewrites only the buyer/project-name lines, i.e. the lines `RuleEngine.projectNameCandidates` picks.
+  - Each becomes "<label:> [โครงการ(วิจัย)] <web project> [โดย ผศ.ดร.วิจัย หวังวิเคราะห์]". Other lines are untouched.
+  - It runs on the raw OCR result, before masking and checking. The file contains no real names, because it replaces whole lines.
+- **`new-receipt.html`:** shows a "โหมดทดสอบ" checkbox (`#testModeCard`, ticked by default) only when `TestMode.isLocalHost()`. Untick it for the wrong-name test receipt. Receipts store `testSubstitution` { projectName, researcher, lines } (null when off), so they can be excluded from real research results. `budget.html` also loads the script.
+- **Stored data rewritten once (2026-11-29):** the same rewrite was applied to the stored OCR text of the owner's receipt003, receipt004 and import001's pages. Those docs and receipt001/002 (from import001) got `testSubstitution` with `appliedTo: "stored text"`. receipt004's original project line survives only in its earlier `llmVerdict.project_check.quote` and `ruleCheck` message.
+- **pii-mask 1.2.0 fixes, found while doing this:**
+  - Names titled "อ." are now masked; "อ.เมือง" is not a name, and address masking runs before name masking.
+  - A name must start with a consonant or a leading vowel: "พัฒนางานวิจัย" is no longer "นาง" + a name.
+  - A name must not be followed by "." or "[": masking twice no longer turns "ผศ.ดร.[บุคคล-A]" into "ผศ.[บุคคล-D].[บุคคล-A]" or "นางสาว[บุคคล-C]" into "นาง[...]...".
+  - A re-scan of all stored data with 1.2.0 found nothing left to mask.
+
+## Buyer tax ID on full tax invoices — 2026-11-29 (engine 1.9.0, prompt 1.9.1)
+
+- **The rule:** on a full tax invoice (`tax-invoice-full`), the buyer must be the university, with tax ID `0994000209983`. There is no written rule in the manual. The source is the example full tax invoices in the revised forms manual, pp.36–37: customer "มหาวิทยาลัยแม่ฟ้าหลวง", Tax ID 0994000209983, annotated "ระบุชื่อโครงการ". The owner chose to follow the manual and to check full tax invoices only (abbreviated invoices and plain receipts have no buyer tax ID).
+- **Rule engine (`checkBuyerTaxId`, finding group `buyer`, after `project`):** `receipt.buyer = { taxInvoiceText }`, the OCR text of documents classified `tax-invoice-full`. `ReceiptPipeline.taxInvoiceText(ocrByFile, classification)` builds it; `document-pipeline.js` uses the group's members. It is null when there is no full tax invoice, and then there is no finding.
+  - The number is found (`RuleEngine.findUniversityTaxId`, which allows up to 2 misread digits in the same positions) → `BUYER_TAX_ID_MATCHES`.
+  - The number is not found → `BUYER_TAX_ID_NOT_FOUND`, **ต้องแก้ไข**. The message asks for a new invoice in the university's name, or a clearer scan.
+  - Callers: new-receipt, re-check, scanned import, batch runner.
+- **LLM prompt 1.9.1:** 1.9.0 answered not_found on 2 of the owner's 3 invoices. It quoted the seller's tax ID, and the shop name, so 1.9.1 tells it to search every line for the exact number (often near รหัสลูกค้า/Customer/TAX ID; OCR may read "TAX TD") and to ignore the seller's number. Result: 3/3 match. Checklist item 7 `buyer_tax_check` { quote, result: match/not_found/not_applicable }. `not_found` fails the verdict.
+  - **Guard:** `guardBuyerTaxEvidence` turns a "match" into not_found when the model's own quote lacks the number. The original is kept in `buyer_tax_rejected`.
+  - **Records:** `record()` and the batch CSV (`llmVerdict.buyer_tax_check.result`) include it. `ISSUE_LABELS.buyer_tax_check` is "เลขผู้เสียภาษีผู้ซื้อไม่ใช่มหาวิทยาลัย".
+- **Masking:** `PiiMask` keeps any 13-digit number within 2 digits of the university's, so OCR misreads still reach the checkers. Masked numbers become `[เลขประจำตัว 13 หลัก]`, so an invoice made out to someone else reads as not_found.
+- **Fixtures:** synthetic full-tax-invoice texts in tests and in `research/batch/cases.example` / `bundles.example` now include the university's tax ID.
 
 ## Advice in Thai — 2026-11-25
 

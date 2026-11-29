@@ -82,7 +82,7 @@ test("prompt gives precomputed budget numbers per line and asks for a budget_che
     { id: "line020", group: "หมวดค่าใช้สอย", itemName: "ค่าแท็กซี่", total: 700, spentBefore: 0, ruleCategory: "ค่าแท็กซี่ (เดินทางปฏิบัติงาน)" },
   ];
   const prompt = buildPrompt("x", ruleSet, {}, { category: "ค่าวัสดุคอมพิวเตอร์", amount: 5210.28, estimate });
-  assert.equal(PROMPT_VERSION, "1.7.0");
+  assert.equal(PROMPT_VERSION, "1.9.2");
   // line011: 4,747.66 + 5,210.28 = 9,957.94 of 5,000 (over the line), group 9,957.94 of 10,000 (within)
   assert.match(prompt, /\[line011\][^\n]*รายการรวมใบนี้ 9,957\.94 บาท จากที่ตั้งไว้ 5,000 บาท \(เกินรายการ 4,957\.94 บาท\)[^\n]*หมวดรวมใบนี้ 9,957\.94 บาท จากที่ตั้งไว้ 10,000 บาท \(ไม่เกินหมวด\), หมวดนี้ถัวได้, รายการนี้ถัวได้/);
   assert.match(prompt, /\[line020\][^\n]*รายการนี้ห้ามถัว/);
@@ -136,7 +136,7 @@ test("record() gives the Firestore shape with every checklist field", () => {
   const { record } = require("../app/js/llm-verdict.js");
   assert.equal(record(null), null);
   const rec = record({ verdict: "fail", issues: [], rule_refs: [], recommendation: "", raw: "{}", model: "m", promptVersion: "1.4.0", durationMs: 1, error: null });
-  assert.deepEqual(Object.keys(rec).sort(), ["attestations_check", "attestations_rejected", "budget_check", "cap_check", "documents_check", "durationMs", "error", "failed_checks", "issues", "model", "period_check", "period_rejected", "project_check", "project_rejected", "promptVersion", "raw", "recommendation", "rule_refs", "verdict", "verdict_reported"].sort());
+  assert.deepEqual(Object.keys(rec).sort(), ["attestations_check", "attestations_rejected", "budget_check", "cap_check", "documents_check", "durationMs", "error", "failed_checks", "issues", "model", "period_check", "period_rejected", "buyer_tax_check", "buyer_tax_rejected", "cap_rejected", "project_check", "project_rejected", "promptVersion", "raw", "recommendation", "rule_refs", "verdict", "verdict_reported"].sort());
 });
 
 test("prompt 1.5 lists only this category's evidence chain and says which amount conditions apply", () => {
@@ -269,4 +269,49 @@ test("the prompt states the extended contract end and the guard uses it", async 
     { aiClient: { chat: async () => JSON.stringify({ verdict: "pass", issues: [], rule_refs: [], recommendation: "", period_check: { receipt_date: "2027-01-10", result: "within" } }), extractJson: (t) => JSON.parse(t), modelName: () => "m" } });
   assert.equal(r.verdict, "pass");
   assert.equal(r.period_rejected, null);
+});
+
+test("prompt 1.8.0 explains the privacy tokens in the masked OCR text", () => {
+  const PiiMask = require("../app/js/pii-mask.js");
+  const prompt = buildPrompt("ลงชื่อ นาย[บุคคล-A]", RULE_SET, DOC_NAMES, {});
+  assert.ok(prompt.includes(PiiMask.PROMPT_NOTE));
+});
+
+test("buyer tax ID (1.9.0): not_found fails, and a 'match' whose quote lacks the university's number becomes not_found", async () => {
+  const { evaluateWithLlm, buildPrompt } = require("../app/js/llm-verdict.js");
+  const ruleSet = { ruleItems: [{ id: "ruleitem019", categoryName: "ค่าวัสดุสำนักงาน", evidenceChainId: null }], evidenceChains: {} };
+  const prompt = buildPrompt("x", ruleSet, {}, { estimate: [] });
+  assert.match(prompt, /buyer_tax_check/);
+  assert.match(prompt, /0994000209983/);
+  const run = (check) => evaluateWithLlm("x", ruleSet, {}, { category: "ค่าวัสดุสำนักงาน", amount: 100 },
+    { aiClient: { chat: async () => JSON.stringify({ verdict: "pass", issues: [], rule_refs: [], recommendation: "", buyer_tax_check: check }), extractJson: (t) => JSON.parse(t), modelName: () => "m" } });
+  const missing = await run({ quote: null, result: "not_found" });
+  assert.equal(missing.verdict, "fail");
+  assert.deepEqual(missing.failed_checks, ["buyer_tax_check"]);
+  const lied = await run({ quote: "เลขประจำตัวผู้เสียภาษี [เลขประจำตัว 13 หลัก]", result: "match" });
+  assert.equal(lied.verdict, "fail");
+  assert.equal(lied.buyer_tax_check.result, "not_found");
+  assert.deepEqual(lied.buyer_tax_rejected, { quote: "เลขประจำตัวผู้เสียภาษี [เลขประจำตัว 13 หลัก]", result: "match" });
+  assert.ok(lied.issues.some((i) => i.type === "buyer_tax_check"));
+  // OCR อ่านเพี้ยน 1 หลักยังนับว่าตรง
+  const close = await run({ quote: "Tax ID 0994000209988", result: "match" });
+  assert.equal(close.verdict, "pass");
+  assert.equal(close.buyer_tax_rejected, null);
+  assert.equal((await run({ quote: null, result: "not_applicable" })).verdict, "pass");
+  const LlmVerdict = require("../app/js/llm-verdict.js");
+  assert.equal(LlmVerdict.record(lied).buyer_tax_check.result, "not_found");
+});
+
+test("cap 'over' against a per-person cap the model itself named becomes not_applicable (1.9.2)", async () => {
+  const { evaluateWithLlm } = require("../app/js/llm-verdict.js");
+  const ruleSet = { ruleItems: [{ id: "ruleitem003", categoryName: "ค่าตอบแทนอาสาสมัคร/ผู้ให้ข้อมูล", evidenceChainId: null }], evidenceChains: {} };
+  const run = (cap) => evaluateWithLlm("x", ruleSet, {}, { category: "ค่าตอบแทนอาสาสมัคร/ผู้ให้ข้อมูล", amount: 200 },
+    { aiClient: { chat: async () => JSON.stringify({ verdict: "fail", issues: [], rule_refs: [], recommendation: "", cap_check: cap }), extractJson: (t) => JSON.parse(t), modelName: () => "m" } });
+  const perPerson = await run({ rule_ref: "[ruleitem003]", cap: 100, unit: "บาท ต่อ คน/ครั้ง", amount: 200, result: "over" });
+  assert.equal(perPerson.cap_check.result, "not_applicable");
+  assert.deepEqual(perPerson.cap_rejected, { unit: "บาท ต่อ คน/ครั้ง", cap: 100, amount: 200, result: "over" });
+  assert.ok(!perPerson.failed_checks.includes("cap_check"));
+  const perTime = await run({ rule_ref: "[x]", cap: 100, unit: null, amount: 200, result: "over" });
+  assert.equal(perTime.cap_check.result, "over");
+  assert.equal(perTime.cap_rejected, null);
 });

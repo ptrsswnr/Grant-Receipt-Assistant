@@ -76,6 +76,7 @@ async function main() {
     ranAt: new Date().toISOString(), casesDir, verdictMode,
     engineVersion: evalLib.RuleEngine.ENGINE_VERSION, ruleSetVersion: ruleSet.versionLabel,
     ocrModel: "OpenThai 2.0 (local, research/ocr/server.py)",
+    piiMaskVersion: require("../../app/js/pii-mask.js").VERSION,
     llmModel: aiReady ? AiClient.modelName(aiConfig, false) : null,
     pipelinePromptVersion: DocumentPipeline.PROMPT_VERSION, verdictPromptVersion: LlmVerdict.PROMPT_VERSION,
   };

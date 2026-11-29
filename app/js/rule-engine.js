@@ -11,7 +11,7 @@
   else root.RuleEngine = api;
 })(typeof self !== "undefined" ? self : this, function () {
   // เพิ่มเลขนี้ทุกครั้งที่ตรรกะการตัดสินเปลี่ยน — บันทึกลงใบเสร็จทุกใบ เพื่อให้รู้ว่าผลแต่ละใบมาจากตรรกะชุดไหน
-  var ENGINE_VERSION = "1.8.0";
+  var ENGINE_VERSION = "1.9.0";
 
   var STATUS = { PASS: "ผ่าน", FIX: "ต้องแก้ไข", APPROVAL: "ต้องชี้แจง/ขออนุมัติ", REJECT: "ไม่เข้าเงื่อนไข" };
 
@@ -43,7 +43,12 @@
     WITHIN_CONTRACT_PERIOD: "WITHIN_CONTRACT_PERIOD",
     OUTSIDE_CONTRACT_PERIOD: "OUTSIDE_CONTRACT_PERIOD",
     CONTRACT_PERIOD_NOT_CHECKED: "CONTRACT_PERIOD_NOT_CHECKED",
+    BUYER_TAX_ID_MATCHES: "BUYER_TAX_ID_MATCHES",
+    BUYER_TAX_ID_NOT_FOUND: "BUYER_TAX_ID_NOT_FOUND",
   };
+
+  // เลขประจำตัวผู้เสียภาษีของมหาวิทยาลัยแม่ฟ้าหลวง — ผู้ซื้อในใบกำกับภาษีเต็มรูปแบบ (ต้องตรงกับ PiiMask.KEEP_NUMBERS)
+  var UNIVERSITY_TAX_ID = "0994000209983";
 
   var CAPPED_RATE_TYPES = ["เพดานตามจริง", "เหมาจ่าย"];
 
@@ -180,7 +185,7 @@
   // ประมาณการก่อน แล้วจึงระเบียบ แล้วจึงเอกสาร (ลำดับเดียวกับที่เจ้าหน้าที่การเงินตรวจจริง) — ถ้ารุนแรงเท่ากัน
   // finding ของกลุ่มที่มาก่อนเป็นเหตุผลหลัก
   // ระยะเวลาสัญญามาก่อนสุด — ใบเสร็จนอกสัญญาเบิกไม่ได้ ไม่ว่าเรื่องอื่นจะถูกหรือไม่ (engine 1.8.0)
-  var GROUP_ORDER = ["period", "budget", "regulation", "summary", "project", "evidence"];
+  var GROUP_ORDER = ["period", "budget", "regulation", "summary", "project", "buyer", "evidence"];
 
   // ยอดที่นักวิจัยลงไว้ใน "สรุปรายรับ-จ่ายเงินโครงการ" (บันทึกรายรับ-จ่าย, คู่มือฉบับปรับปรุง หน้า 2–4)
   // ต้องตรงกับยอดในใบเสร็จ — การเงินเจอตัวเลขไม่ตรงกันบ่อย ไม่กรอก = ไม่ตรวจข้อนี้
@@ -308,6 +313,42 @@
       }];
     }
     return [{ group: "project", status: STATUS.PASS, code: REASON.PROJECT_NAME_MATCHES, message: "ชื่อโครงการในเอกสารตรงกับโครงการ", quote: candidates[0].quote }];
+  }
+
+  // เลข 13 หลักในข้อความที่ตรงกับเลขผู้เสียภาษีของมหาวิทยาลัย — ยอมให้ OCR อ่านผิดได้ไม่เกิน 2 หลัก (ตำแหน่งตรงกัน)
+  // คืน { quote, exact } ของตัวที่ใกล้ที่สุด หรือ null
+  function findUniversityTaxId(text) {
+    var re = /(?<!\d)\d[ -]?\d{4}[ -]?\d{5}[ -]?\d{2}[ -]?\d(?!\d)/g;
+    var best = null;
+    var m;
+    while ((m = re.exec(String(text || "")))) {
+      var digits = m[0].replace(/\D/g, "");
+      var diff = 0;
+      for (var i = 0; i < 13; i++) if (digits[i] !== UNIVERSITY_TAX_ID[i]) diff++;
+      if (diff <= 2 && (!best || diff < best.diff)) best = { quote: m[0], exact: diff === 0, diff: diff };
+    }
+    return best;
+  }
+
+  // receipt.buyer: { taxInvoiceText } — ข้อความ OCR ของเอกสารที่จำแนกเป็นใบกำกับภาษีเต็มรูปแบบ (null/ไม่ส่ง = ไม่มีใบกำกับ
+  // ภาษีเต็มรูป ไม่ตรวจข้อนี้) ผู้ซื้อต้องเป็นมหาวิทยาลัยพร้อมเลขประจำตัวผู้เสียภาษี 0994000209983 — ตามตัวอย่างใบกำกับภาษี
+  // เต็มรูปแบบในคู่มือการกรอกแบบฟอร์มฯ ฉบับปรับปรุง หน้า 36–37 (เจ้าของโครงการ 2026-11-29: ไม่พบ = ต้องแก้ไข)
+  function checkBuyerTaxId(receipt) {
+    var buyer = receipt.buyer;
+    if (!buyer || !buyer.taxInvoiceText) return [];
+    var hit = findUniversityTaxId(buyer.taxInvoiceText);
+    if (!hit) {
+      return [{
+        group: "buyer", status: STATUS.FIX, code: REASON.BUYER_TAX_ID_NOT_FOUND,
+        message: "ไม่พบเลขประจำตัวผู้เสียภาษีของมหาวิทยาลัย (" + UNIVERSITY_TAX_ID + ") ในใบกำกับภาษีเต็มรูปแบบ — ผู้ซื้อต้องเป็น" +
+          "มหาวิทยาลัยแม่ฟ้าหลวงพร้อมเลขประจำตัวผู้เสียภาษี (ตัวอย่างในคู่มือการกรอกแบบฟอร์มฯ ฉบับปรับปรุง หน้า 36–37) " +
+          "กรุณาขอให้ผู้ขายออกใบกำกับภาษีใหม่ในนามมหาวิทยาลัย หรือถ้าเลขมีอยู่แล้วแต่ไม่ชัด ให้สแกนใหม่ให้ชัดขึ้น",
+      }];
+    }
+    return [{
+      group: "buyer", status: STATUS.PASS, code: REASON.BUYER_TAX_ID_MATCHES, quote: hit.quote,
+      message: "ใบกำกับภาษีออกในนามมหาวิทยาลัย (เลขประจำตัวผู้เสียภาษี " + UNIVERSITY_TAX_ID + ")" + (hit.exact ? "" : " — OCR อ่านเลขเพี้ยน " + hit.diff + " หลัก"),
+    }];
   }
 
   // ถัวเฉลี่ยภายในหมวด (เจ้าของโครงการ/การเงิน 2026-11-25): หมวดค่าใช้สอย ค่าวัสดุ และหมวดอื่น ใช้เงินถัวกัน
@@ -452,6 +493,7 @@
   //   category, amount, date?  — date (ISO) ใช้กับเงื่อนไขชุดเอกสารที่ขึ้นกับวันที่ (เช่น รูปถ่ายพัสดุตั้งแต่ 22 เม.ย. 2569)
   //   project?: { name, ocrText }  — เทียบชื่อโครงการบนหลักฐานการเงิน (checkProjectName)
   //   contract?: { start, end }  — ระยะเวลาสัญญา (ISO) วันที่ในใบเสร็จต้องอยู่ในช่วงนี้ (checkContractPeriod)
+  //   buyer?: { taxInvoiceText }  — ข้อความของใบกำกับภาษีเต็มรูปแบบ ผู้ซื้อต้องมีเลขผู้เสียภาษีของมหาวิทยาลัย (checkBuyerTaxId)
   //   evidence?: { documentTypeIds, attestationIds }   — ไม่ส่งมา = ยังไม่ได้ตรวจเอกสารแนบ
   //   budget?: { line: { id, itemName, total } | null, spentBefore, group?: { name, total, spentBefore } }
   //     — สร้างจากประมาณการด้วย budgetFromEstimate(); group ใช้ตรวจการถัวเฉลี่ยภายในหมวด
@@ -502,6 +544,7 @@
     findings.push(regulationFinding);
     findings = findings.concat(checkSummary(receipt));
     findings = findings.concat(checkProjectName(receipt));
+    findings = findings.concat(checkBuyerTaxId(receipt));
     var evidence = checkEvidenceFindings(receipt, ruleSet, documentNames);
     findings = findings.concat(evidence.findings);
     if (findings.some(function (f) { return f.unverified; })) result.autoVerified = false;
@@ -651,6 +694,8 @@
     describeCondition: describeCondition,
     projectNameCandidates: projectNameCandidates,
     projectNameMatches: projectNameMatches,
+    UNIVERSITY_TAX_ID: UNIVERSITY_TAX_ID,
+    findUniversityTaxId: findUniversityTaxId,
     thaiDate: thaiDate,
     contractOf: contractOf,
     evaluate: evaluate,

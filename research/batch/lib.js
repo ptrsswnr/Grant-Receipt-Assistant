@@ -12,6 +12,8 @@ const RuleEngine = require(path.join(ROOT, "app/js/rule-engine.js"));
 const DocumentClassifier = require(path.join(ROOT, "app/js/document-classifier.js"));
 const ReceiptPipeline = require(path.join(ROOT, "app/js/receipt-pipeline.js"));
 const LlmVerdict = require(path.join(ROOT, "app/js/llm-verdict.js"));
+// ปิดข้อมูลส่วนบุคคลในข้อความ OCR ก่อนส่งให้ LLM และก่อนเขียนผลลง output/ — โมดูลเดียวกับเว็บ
+const PiiMask = require(path.join(ROOT, "app/js/pii-mask.js"));
 const evalLib = require("../eval/lib.js");
 
 const MIME_BY_EXT = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", pdf: "application/pdf" };
@@ -39,15 +41,16 @@ function loadCases(casesDir) {
 // ocrText ที่เตรียมไว้แล้ว (เคสตัวอย่าง/สังเคราะห์) ข้ามการเรียก OCR จริงไปเลย — ไฟล์จริงอ่านผ่าน
 // OcrClient ตัวเดียวกับเว็บ (ชี้ไป 127.0.0.1:8765 โดย default เหมือนกัน — ต้องเปิด
 // research/ocr/server.py ไว้ก่อนรัน batch ด้วยไฟล์จริง)
-async function ocrOneFile(fileDef, caseDir, OcrClient) {
+async function ocrOneFile(fileDef, caseDir, OcrClient, maskSession) {
+  maskSession = maskSession || PiiMask.createSession();
   if (fileDef.ocrText != null) {
-    return { fileName: fileDef.fileName, text: fileDef.ocrText, lines: [], ocrSkipped: true, error: null };
+    return { fileName: fileDef.fileName, text: PiiMask.maskText(fileDef.ocrText, maskSession), lines: [], ocrSkipped: true, error: null };
   }
   const filePath = path.join(caseDir, fileDef.path || fileDef.fileName);
   try {
     const buffer = fs.readFileSync(filePath);
     buffer.type = MIME_BY_EXT[extensionOf(fileDef.fileName)] || "application/octet-stream";
-    const ocrResult = await OcrClient.read(buffer);
+    const ocrResult = PiiMask.maskOcrResult(await OcrClient.read(buffer), maskSession);
     return { fileName: fileDef.fileName, text: OcrClient.textForAi(ocrResult), lines: ocrResult.lines || [], ocrSkipped: false, error: null };
   } catch (err) {
     return { fileName: fileDef.fileName, text: "", lines: [], ocrSkipped: false, error: err.message };
@@ -107,8 +110,9 @@ async function runCase(caseDef, ruleSet, documentNames, documentTypesById, deps,
   const started = Date.now();
 
   const ocrByFile = [];
+  const maskSession = PiiMask.createSession(); // ป้ายชื่อบุคคลชุดเดียวทั้งเคส
   for (const fileDef of caseDef.files || []) {
-    ocrByFile.push(await ocrOneFile(fileDef, caseDef.dir, deps.OcrClient));
+    ocrByFile.push(await ocrOneFile(fileDef, caseDef.dir, deps.OcrClient, maskSession));
   }
   const ocrTextCombined = ocrByFile.map((f) => f.fileName + ":\n" + (f.text || "(OCR อ่านไม่ได้)")).join("\n\n");
 
@@ -117,7 +121,7 @@ async function runCase(caseDef, ruleSet, documentNames, documentTypesById, deps,
 
   const estimate = caseDef.estimate || null;
   const project = caseDef.projectName ? { name: caseDef.projectName, ocrText: ocrTextCombined } : undefined;
-  const ruleCheckResult = RuleEngine.evaluate({ category: caseDef.category, amount: caseDef.amount, date: caseDef.date || null, evidence: evidence, budget: budgetForRuleEngine(estimate, caseDef.category), project: project, contract: contractOf(caseDef) }, ruleSet, documentNames);
+  const ruleCheckResult = RuleEngine.evaluate({ category: caseDef.category, amount: caseDef.amount, date: caseDef.date || null, evidence: evidence, budget: budgetForRuleEngine(estimate, caseDef.category), project: project, contract: contractOf(caseDef), buyer: { taxInvoiceText: ReceiptPipeline.taxInvoiceText(ocrByFile, classification) } }, ruleSet, documentNames);
   ruleCheckResult.aiExplanation = ruleCheckResult.explanation;
 
   let llmResult = null;
@@ -155,7 +159,7 @@ async function runCase(caseDef, ruleSet, documentNames, documentTypesById, deps,
 
 const CSV_COLUMNS = [
   "id", "category", "amount", "financeVerdict", "predictedStatus", "ruleCheck.status", "ruleCheck.reasonCode",
-  "llmVerdict.verdict", "llmVerdict.budget_check.result", "llmVerdict.cap_check.result", "llmVerdict.documents_check.result", "llmVerdict.attestations_check.result", "llmVerdict.project_check.result", "llmVerdict.period_check.result", "llmVerdict.verdict_reported", "llmModel", "promptVersion", "ruleSetVersion", "engineVersion", "durationMs", "ocrErrors", "llmVerdict.error",
+  "llmVerdict.verdict", "llmVerdict.budget_check.result", "llmVerdict.cap_check.result", "llmVerdict.documents_check.result", "llmVerdict.attestations_check.result", "llmVerdict.project_check.result", "llmVerdict.period_check.result", "llmVerdict.buyer_tax_check.result", "llmVerdict.verdict_reported", "llmModel", "promptVersion", "ruleSetVersion", "engineVersion", "durationMs", "ocrErrors", "llmVerdict.error",
 ];
 
 function get(obj, dottedPath) {

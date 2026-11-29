@@ -16,20 +16,23 @@ const DocumentClassifier = require(path.join(ROOT, "app/js/document-classifier.j
 const ReceiptPipeline = require(path.join(ROOT, "app/js/receipt-pipeline.js"));
 const LlmVerdict = require(path.join(ROOT, "app/js/llm-verdict.js"));
 const DocumentPipeline = require(path.join(ROOT, "app/js/document-pipeline.js"));
+const PiiMask = require(path.join(ROOT, "app/js/pii-mask.js"));
 const evalLib = require("../eval/lib.js");
 const { extensionOf, contractOf } = require("./lib.js");
 
 const MIME_BY_EXT = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", pdf: "application/pdf" };
 
 // ไฟล์ 1 ไฟล์ → { pages: [{ page, text, lines }], error } — pages ที่เตรียมไว้ใน meta.json ข้ามการเรียก OCR
+// ข้อความทุกหน้าถูกปิดข้อมูลส่วนบุคคล (app/js/pii-mask.js) ด้วยป้ายชื่อชุดเดียวทั้งไฟล์ ก่อนส่งให้ LLM
 async function ocrBundleFile(fileDef, caseDir, OcrClient) {
+  const session = PiiMask.createSession();
   if (Array.isArray(fileDef.pages)) {
-    return { pages: fileDef.pages.map((p) => ({ page: p.page, text: p.text || "", lines: p.lines || [] })), ocrSkipped: true, error: null };
+    return { pages: fileDef.pages.map((p) => ({ page: p.page, text: PiiMask.maskText(p.text || "", session), lines: PiiMask.maskLines(p.lines || [], session) })), ocrSkipped: true, error: null };
   }
   try {
     const buffer = fs.readFileSync(path.join(caseDir, fileDef.path || fileDef.fileName));
     buffer.type = MIME_BY_EXT[extensionOf(fileDef.fileName)] || "application/octet-stream";
-    return { pages: OcrClient.pagesOf(await OcrClient.read(buffer), 1), ocrSkipped: false, error: null };
+    return { pages: OcrClient.pagesOf(PiiMask.maskOcrResult(await OcrClient.read(buffer), session), 1), ocrSkipped: false, error: null };
   } catch (err) {
     return { pages: [], ocrSkipped: false, error: err.message };
   }

@@ -56,3 +56,8 @@ test("extractFields takes the grand total incl. VAT, not the pre-VAT subtotal pr
   // ไม่มีคำว่ายอดรวมทั้งสิ้น: ข้ามบรรทัด Sub total / VAT
   assert.equal(extractFields(lines(["Total 1,070.00", "Sub total 1,000.00", "VAT 70.00"])).amount, 1070);
 });
+
+test("baht and satang split onto two lines are joined (100 / 00 → 100.00, not 10000) (2026-11-29)", () => {
+  assert.equal(extractFields(lines(["ใบสำคัญรับเงิน", "จำนวนเงิน", "บาท", "100", "00", "รวมทั้งสิ้น", "100", "00"])).amount, 100);
+  assert.equal(extractFields(lines(["รวมเงินทั้งสิ้น", "1,250", "50"])).amount, 1250.5);
+});

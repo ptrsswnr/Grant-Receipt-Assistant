@@ -15,8 +15,8 @@ test("classifyAttachedFiles + buildEvidence wire document-classifier output into
   ];
   const classification = classifyAttachedFiles(ocrByFile, DOC_TYPES, DocumentClassifier);
   assert.deepEqual(classification, [
-    { fileName: "a.jpg", documentTypeId: "tax-invoice-full" },
-    { fileName: "b.jpg", documentTypeId: null },
+    { fileName: "a.jpg", documentTypeId: "tax-invoice-full", documentTypeIds: ["tax-invoice-full"] },
+    { fileName: "b.jpg", documentTypeId: null, documentTypeIds: [] },
   ]);
   const evidence = buildEvidence(ocrByFile, classification, DocumentClassifier);
   assert.deepEqual(evidence.documentTypeIds, ["tax-invoice-full"]);
@@ -145,4 +145,24 @@ test("decideVerdict drops the model's 'all passed' advice when a guard flipped i
   assert.equal(decided.status, STATUS.FIX);
   assert.doesNotMatch(decided.explanation, /ไม่มีปัญหา/);
   assert.match(decided.explanation, /^ต้องแก้ไขตามรายการด้านล่าง\n• /);
+});
+
+test("taxInvoiceText returns only the full tax invoice's text, or null when there is none", () => {
+  const RP = require("../app/js/receipt-pipeline.js");
+  const files = [{ fileName: "a", text: "ใบเสร็จ A" }, { fileName: "b", text: "บัตร" }, { fileName: "c", text: "ใบเสร็จ C" }];
+  const cls = [{ documentTypeId: "tax-invoice-full" }, { documentTypeId: "id-card-copy" }, { documentTypeId: "tax-invoice-full" }];
+  assert.equal(RP.taxInvoiceText(files, cls), "ใบเสร็จ A\nใบเสร็จ C");
+  assert.equal(RP.taxInvoiceText(files, [{ documentTypeId: "voucher-vj1" }, null, { documentTypeId: null }]), null);
+});
+
+test("classifyAttachedFiles keeps every type in a file; evidence is their union (2026-11-29)", () => {
+  const RP = require("../app/js/receipt-pipeline.js");
+  const DC = require("../app/js/document-classifier.js");
+  const types = { "voucher-vj1": { documentName: "ใบสำคัญรับเงิน (วจ.1)", formCode: "วจ.1" }, "id-card-copy": { documentName: "สำเนาบัตรประจำตัวประชาชนผู้รับเงิน", formCode: "-" } };
+  const files = [{ fileName: "a.pdf", text: "(วจ.1\nเอกสาร: สำเนาบัตรประจำตัวประชาชนผู้รับเงิน" }];
+  const cls = RP.classifyAttachedFiles(files, types, DC);
+  assert.deepEqual(cls, [{ fileName: "a.pdf", documentTypeId: "voucher-vj1", documentTypeIds: ["voucher-vj1", "id-card-copy"] }]);
+  assert.deepEqual(RP.buildEvidence(files, cls, DC).documentTypeIds, ["voucher-vj1", "id-card-copy"]);
+  // ข้อมูลเก่าที่มีแค่ documentTypeId ยังใช้ได้
+  assert.deepEqual(RP.buildEvidence(files, [{ documentTypeId: "voucher-vj1" }], DC).documentTypeIds, ["voucher-vj1"]);
 });

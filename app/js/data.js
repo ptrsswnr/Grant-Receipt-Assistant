@@ -76,7 +76,7 @@ window.RECEIPT_DATA = {
   ],
 
   ruleVersions: [
-    { id: "ruleversion002", fundSourceId: "fundsource002", versionLabel: "2570.8", isActive: true, importedByUserId: "user001" },
+    { id: "ruleversion002", fundSourceId: "fundsource002", versionLabel: "2570.9", isActive: true, importedByUserId: "user001" },
   ],
 
   // rateType: "เพดานตามจริง" (เบิกตามจริงไม่เกิน rateAmount) | "เหมาจ่าย" (จ่ายคงที่ rateAmount ต่อ unit)
@@ -182,7 +182,7 @@ window.RECEIPT_DATA = {
     {
       id: "chain-travel-domestic", chainName: "เดินทางในประเทศ",
       steps: [
-        { order: 1, timing: "before", required: true, documentTypeIds: ["committee-pre-approval"], note: "ค่าเดินทางต้องได้รับอนุมัติก่อนเดินทาง (คู่มือฉบับปรับปรุง หน้า 3)" },
+        { order: 1, timing: "before", required: false, documentTypeIds: ["committee-pre-approval"], note: "ไม่ตรวจ (เจ้าของโครงการ 2026-11-29: ระบบไม่ต้องตรวจหนังสืออนุมัติก่อนดำเนินการ) — ค่าเดินทางต้องได้รับอนุมัติก่อนเดินทาง (คู่มือฉบับปรับปรุง หน้า 3)" },
         { order: 2, timing: "before", required: true, documentTypeIds: ["travel-approval-vj3"] },
         { order: 3, timing: "before", required: true, documentTypeIds: ["hr-leave-form"] },
         { order: 4, timing: "after", required: true, documentTypeIds: ["travel-report-vj4"] },
@@ -198,7 +198,7 @@ window.RECEIPT_DATA = {
     {
       id: "chain-travel-flat-lodging", chainName: "ค่าที่พักแบบเหมาจ่าย (เดินทางในประเทศ)",
       steps: [
-        { order: 1, timing: "before", required: true, documentTypeIds: ["committee-pre-approval"], note: "ค่าเดินทางต้องได้รับอนุมัติก่อนเดินทาง (คู่มือฉบับปรับปรุง หน้า 3)" },
+        { order: 1, timing: "before", required: false, documentTypeIds: ["committee-pre-approval"], note: "ไม่ตรวจ (เจ้าของโครงการ 2026-11-29: ระบบไม่ต้องตรวจหนังสืออนุมัติก่อนดำเนินการ) — ค่าเดินทางต้องได้รับอนุมัติก่อนเดินทาง (คู่มือฉบับปรับปรุง หน้า 3)" },
         { order: 2, timing: "before", required: true, documentTypeIds: ["travel-approval-vj3"] },
         { order: 3, timing: "before", required: true, documentTypeIds: ["hr-leave-form"] },
         { order: 4, timing: "after", required: true, documentTypeIds: ["travel-report-vj4"] },
@@ -212,7 +212,7 @@ window.RECEIPT_DATA = {
     {
       id: "chain-honorarium", chainName: "ค่าตอบแทนบุคคลภายนอก (วิทยากร/ผู้ทรงคุณวุฒิ/อาสาสมัคร)",
       steps: [
-        { order: 1, timing: "before", required: true, documentTypeIds: ["committee-pre-approval"], note: "ค่าตอบแทนต้องได้รับอนุมัติก่อนดำเนินการ (คู่มือฉบับปรับปรุง หน้า 3)" },
+        { order: 1, timing: "before", required: false, documentTypeIds: ["committee-pre-approval"], note: "ไม่ตรวจ (เจ้าของโครงการ 2026-11-29: ระบบไม่ต้องตรวจหนังสืออนุมัติก่อนดำเนินการ) — ค่าตอบแทนต้องได้รับอนุมัติก่อนดำเนินการ (คู่มือฉบับปรับปรุง หน้า 3)" },
         { order: 2, timing: "with", required: true, documentTypeIds: ["honorarium-voucher-vj6", "voucher-vj1"] },
         { order: 3, timing: "with", required: true, documentTypeIds: ["id-card-copy"] },
         { order: 4, timing: "with", required: false, documentTypeIds: ["attendee-signin-sheet"], note: "จำเป็นเฉพาะกิจกรรมกลุ่ม (ประชุม/อบรม/สัมภาษณ์กลุ่ม) ไม่ใช่การจ่ายรายบุคคลทั่วไป" },
@@ -225,7 +225,7 @@ window.RECEIPT_DATA = {
     {
       id: "chain-research-assistant", chainName: "ค่าตอบแทนผู้ช่วยวิจัย/นักศึกษาช่วยงาน",
       steps: [
-        { order: 1, timing: "before", required: true, documentTypeIds: ["committee-pre-approval"], note: "ค่าตอบแทนต้องได้รับอนุมัติก่อนดำเนินการ (คู่มือฉบับปรับปรุง หน้า 3)" },
+        { order: 1, timing: "before", required: false, documentTypeIds: ["committee-pre-approval"], note: "ไม่ตรวจ (เจ้าของโครงการ 2026-11-29: ระบบไม่ต้องตรวจหนังสืออนุมัติก่อนดำเนินการ) — ค่าตอบแทนต้องได้รับอนุมัติก่อนดำเนินการ (คู่มือฉบับปรับปรุง หน้า 3)" },
         { order: 2, timing: "with", required: true, documentTypeIds: ["timesheet-fulltime-vj7", "timesheet-parttime-vj8"], note: "เลือกตามประเภทการจ้าง (เต็มเวลา/นักศึกษาช่วยงาน)" },
         { order: 3, timing: "with", required: true, documentTypeIds: ["voucher-vj1"] },
         { order: 4, timing: "with", required: true, documentTypeIds: ["id-card-copy"] },
@@ -252,7 +252,7 @@ window.RECEIPT_DATA = {
     {
       id: "chain-service-hire", chainName: "จ้างเหมาบริการ / เช่ายานพาหนะ (มี TOR)",
       steps: [
-        { order: 1, timing: "before", required: true, documentTypeIds: ["committee-pre-approval"], note: "ค่าจ้างเหมาที่มี TOR ต้องได้รับอนุมัติก่อนดำเนินการ (คู่มือฉบับปรับปรุง หน้า 3)" },
+        { order: 1, timing: "before", required: false, documentTypeIds: ["committee-pre-approval"], note: "ไม่ตรวจ (เจ้าของโครงการ 2026-11-29: ระบบไม่ต้องตรวจหนังสืออนุมัติก่อนดำเนินการ) — ค่าจ้างเหมาที่มี TOR ต้องได้รับอนุมัติก่อนดำเนินการ (คู่มือฉบับปรับปรุง หน้า 3)" },
         { order: 2, timing: "before", required: true, documentTypeIds: ["tor-document"] },
         { order: 3, timing: "with", required: true, documentTypeIds: ["tax-invoice-full", "voucher-vj1"], note: "ใบแจ้งหนี้อย่างเดียวใช้เบิกไม่ได้ (คู่มือฉบับปรับปรุง หน้า 40)" },
         { order: 4, timing: "with", required: false, documentTypeIds: ["id-card-copy"], note: "จำเป็นเฉพาะกรณีผู้รับจ้างเป็นบุคคลและใช้ วจ.1" },
@@ -269,7 +269,7 @@ window.RECEIPT_DATA = {
     {
       id: "chain-equipment", chainName: "ครุภัณฑ์ / โปรแกรมคอมพิวเตอร์",
       steps: [
-        { order: 1, timing: "before", required: true, documentTypeIds: ["committee-pre-approval"], note: "ต้องได้รับความเห็นชอบก่อนจัดซื้อทุกรายการ ไม่ว่าราคาเท่าใด และรายการนอกข้อเสนอโครงการต้องขออนุมัติเพิ่ม (คู่มือฉบับปรับปรุง หน้า 47–48)" },
+        { order: 1, timing: "before", required: false, documentTypeIds: ["committee-pre-approval"], note: "ไม่ตรวจ (เจ้าของโครงการ 2026-11-29: ระบบไม่ต้องตรวจหนังสืออนุมัติก่อนดำเนินการ) — ต้องได้รับความเห็นชอบก่อนจัดซื้อทุกรายการ ไม่ว่าราคาเท่าใด และรายการนอกข้อเสนอโครงการต้องขออนุมัติเพิ่ม (คู่มือฉบับปรับปรุง หน้า 47–48)" },
         { order: 2, timing: "with", required: true, documentTypeIds: ["tax-invoice-full", "tax-invoice-abbreviated"] },
       ],
       conditionalSteps: [

@@ -16,6 +16,11 @@ window.AI_CONFIG = { provider: "openrouter", apiKey: "sk-or-v1-your-key-here" };
 // 4) Custom — endpoint อื่นที่เป็น OpenAI-compatible
 // window.AI_CONFIG = { provider: "custom", name: "ชื่อที่แสดง", endpoint: "https://.../v1/chat/completions", apiKey: "...", model: "..." };
 
+// ความเป็นส่วนตัว (2026-11-29) — ข้อความ OCR ถูกปิดข้อมูลส่วนบุคคลเสมอ (js/pii-mask.js) ก่อนส่งให้ AI และก่อนบันทึก
+//   sendImagesToAi: false (ค่าเริ่มต้น) — ไม่ส่งรูปใบเสร็จออกนอกเครื่อง ต้องเปิด OCR ในเครื่อง (research/ocr/server.py) ก่อนอัปโหลด
+//   sendImagesToAi: true — ส่งรูปให้โมเดลที่ดูรูปได้ (visionModel) ด้วย รูปมีข้อมูลส่วนบุคคลครบ ใช้เฉพาะเอกสารที่ปิดข้อมูลเองแล้ว
+// window.PRIVACY_CONFIG = { sendImagesToAi: false };
+
 // verdictMode — ใครเป็นผู้ตัดสินผล pass/fail ของใบเสร็จ (js/new-receipt.js)
 //   'llm'  (ค่าเริ่มต้นถ้าไม่ตั้งค่านี้เลย) — LLM ตัดสินเองจาก OCR + ระเบียบ (js/llm-verdict.js)
 //   'rule' — js/rule-engine.js ตัดสินแบบเทียบตัวเลขล้วน เหมือนเดิมก่อน Stage A (ไว้เทียบผลใน Stage B)

@@ -107,8 +107,20 @@
     return "";
   }
 
+  // OCR แยกบาทกับสตางค์เป็นคนละบรรทัด ("100" แล้ว "00") — รวมกลับเป็น "100.00" ก่อนหายอด (2026-11-29)
+  function joinSplitSatang(lines) {
+    var out = [];
+    for (var i = 0; i < lines.length; i++) {
+      var cur = String(lines[i]).trim();
+      var next = i + 1 < lines.length ? String(lines[i + 1]).trim() : "";
+      if (/^\d{1,3}(?:,\d{3})*$|^\d+$/.test(cur) && /^\d{2}$/.test(next)) { out.push(cur + "." + next); i++; continue; }
+      out.push(lines[i]);
+    }
+    return out;
+  }
+
   function extractFields(ocrResult) {
-    var lines = (ocrResult.lines || []).map(function (l) { return typeof l === "string" ? l : l.text; });
+    var lines = joinSplitSatang((ocrResult.lines || []).map(function (l) { return typeof l === "string" ? l : l.text; }));
     var text = ocrResult.text || lines.join("\n");
     return { amount: findAmount(lines), date: findDate(text), vendorName: findVendor(lines) };
   }

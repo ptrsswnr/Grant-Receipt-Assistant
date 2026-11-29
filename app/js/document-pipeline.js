@@ -19,7 +19,14 @@
   else root.DocumentPipeline = api;
 })(typeof self !== "undefined" ? self : this, function () {
   // เพิ่มเลขนี้ทุกครั้งที่แก้ prompt ของการแยก/ดึงฟิลด์/จัดกลุ่ม (prompt ตัดสินผลมีเลขของตัวเองใน llm-verdict.js)
-  var PROMPT_VERSION = "1.0.0";
+  var PROMPT_VERSION = "1.2.0";
+
+  // ข้อความ OCR ที่ส่งมาถูกปิดข้อมูลส่วนบุคคลแล้ว (js/pii-mask.js) — prompt 1.1.0 บอก LLM ว่าป้ายหมายถึงอะไร
+  function piiNote() {
+    var pm = (typeof self !== "undefined" && self.PiiMask) || null;
+    if (!pm) { try { pm = typeof require === "function" ? require("./pii-mask.js") : null; } catch (e) { pm = null; } }
+    return pm ? pm.PROMPT_NOTE : "";
+  }
   // ตัดข้อความแต่ละหน้าตอนส่งให้ LLM แยกเอกสาร (หัวเอกสารอยู่ต้นหน้าเสมอ) เพื่อให้ไฟล์ร้อยหน้ายังส่งได้
   var SPLIT_CHARS_PER_PAGE = 1200;
 
@@ -97,6 +104,8 @@
       "งาน: บอกว่าหน้าไหนถึงหน้าไหนคือเอกสาร 1 ใบ และเอกสารแต่ละใบเป็นประเภทใด เลือกประเภทจากรายการนี้เท่านั้น (ไม่ตรงประเภทใดให้ใช้ null):",
       typeListText(documentTypesById),
       "",
+      piiNote(),
+      "",
     ];
     pages.forEach(function (p) {
       var text = String(p.text || "").slice(0, SPLIT_CHARS_PER_PAGE);
@@ -157,11 +166,13 @@
       "ข้อความ OCR ของเอกสาร \"" + name + "\" จากโครงการวิจัย (อาจมีจุดที่ OCR อ่านผิด):",
       text || "(ไม่มีข้อความ)",
       "",
+      piiNote(),
       "ดึงข้อมูลจากข้อความนี้เท่านั้น ห้ามเดา ถ้าไม่พบให้ใส่ null",
     ];
     if (payment) {
       return head.concat([
         "วันที่ตอบเป็นปี ค.ศ. รูปแบบ YYYY-MM-DD (ถ้าเอกสารเป็น พ.ศ. ให้ลบ 543) ยอดเงินคือยอดรวมทั้งสิ้นที่จ่ายจริงรวมภาษีมูลค่าเพิ่มแล้ว (รวมเงินทั้งสิ้น / Grand total) ห้ามใช้มูลค่าสินค้าก่อนภาษี (Sub total)",
+        "OCR มักแยกบาทกับสตางค์เป็นคนละบรรทัด เช่น \"100\" แล้ว \"00\" หมายถึง 100.00 ไม่ใช่ 10000 — ตรวจกับจำนวนเงินตัวอักษรถ้ามี; วันที่ต้องเป็นวันที่ของเอกสารนี้ ห้ามใช้วันเกิด/วันออกบัตร/วันบัตรหมดอายุจากสำเนาบัตรประชาชน",
         "หมวดค่าใช้จ่ายต้องเป็นหนึ่งในรายการนี้เท่านั้น หรือ null:",
         categories.join(", "),
         "ตอบเป็น JSON เท่านั้น: {\"amount\": <ตัวเลข|null>, \"date\": \"YYYY-MM-DD\"|null, \"vendorName\": \"...\"|null, \"category\": \"...\"|null}",
@@ -329,7 +340,10 @@
 
     var date = r.date || null;
     var project = ctx.projectName ? { name: ctx.projectName, ocrText: ocrText } : undefined;
-    var ruleCheck = deps.RuleEngine.evaluate({ category: category, amount: amount, date: date, evidence: evidence, budget: budget, project: project, contract: ctx.contract || undefined }, ctx.ruleSet, ctx.documentNames);
+    // เลขผู้เสียภาษีผู้ซื้อ: ข้อความของเอกสารในรายการนี้ที่จำแนกเป็นใบกำกับภาษีเต็มรูปแบบ
+    var taxTexts = members.filter(function (d) { return d.documentTypeId === "tax-invoice-full"; }).map(function (d) { return d.text || ""; });
+    var buyer = { taxInvoiceText: taxTexts.length ? taxTexts.join("\n") : null };
+    var ruleCheck = deps.RuleEngine.evaluate({ category: category, amount: amount, date: date, evidence: evidence, budget: budget, project: project, contract: ctx.contract || undefined, buyer: buyer }, ctx.ruleSet, ctx.documentNames);
     ruleCheck.aiExplanation = ruleCheck.explanation;
 
     var llm = null;

@@ -47,10 +47,10 @@ test("with AI, the LLM's split, fields and grouping feed the same verdict path; 
   const [office, volunteer] = f.items.map((i) => i.result);
   assert.equal(office.status, "ผ่าน");
   assert.equal(office.budgetLineId, "line001");
-  // ค่าตอบแทนต้องมีหนังสืออนุมัติจากคณะกรรมการก่อน (chain-honorarium) — ไม่มีในไฟล์ จึงต้องแก้ไข
-  assert.equal(volunteer.status, "ต้องแก้ไข");
-  assert.ok(volunteer.ruleCheck.findings.some((x) => x.code === "MISSING_EVIDENCE"));
-  assert.deepEqual(r.pairs, [{ expected: "ผ่าน", predicted: "ผ่าน" }, { expected: "ต้องแก้ไข", predicted: "ต้องแก้ไข" }]);
+  // ระเบียบ 2570.9: ไม่ตรวจหนังสืออนุมัติก่อนดำเนินการ — มีใบสำคัญรับเงิน สำเนาบัตร และตราจ่ายแล้วครบ จึงผ่าน
+  assert.equal(volunteer.status, "ผ่าน");
+  assert.ok(!volunteer.ruleCheck.findings.some((x) => x.code === "MISSING_EVIDENCE"));
+  assert.deepEqual(r.pairs, [{ expected: "ผ่าน", predicted: "ผ่าน" }, { expected: "ผ่าน", predicted: "ผ่าน" }]);
   // meta.json ของเคสไม่ถูกแก้ระหว่างรัน (ยอดสะสมอยู่ในสำเนา)
   assert.equal(caseDef.estimate[0].spentBefore, 0);
 });

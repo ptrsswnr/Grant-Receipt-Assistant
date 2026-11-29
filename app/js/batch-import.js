@@ -138,15 +138,19 @@
 
   // ─── ขั้นที่ 1: OCR ทีละหน้า — PDF แปลงทีละหน้าในเบราว์เซอร์แล้วส่งให้ OCR ทีละหน้า (ไม่ติดเพดานขนาดไฟล์
   // ของ OCR และเห็นความคืบหน้า) ผลรวมกลับตามลำดับหน้า ───
+  // ข้อความแต่ละหน้าถูกปิดข้อมูลส่วนบุคคล (js/pii-mask.js) ทันทีหลัง OCR — ป้ายชื่อบุคคลใช้ชุดเดียวทั้งไฟล์
+  // ทั้งข้อความที่ส่งให้ LLM และที่บันทึกใน importBatches/pages จึงเป็นข้อความที่ปิดแล้ว
   async function ocrPages(file, label) {
+    var session = window.PiiMask.createSession();
+    var readMasked = async function (f) { return window.PiiMask.maskOcrResult(await window.OcrClient.read(f), session); };
     if (IMAGE_EXTENSIONS.indexOf(fileExtension(file.name)) !== -1) {
       progress(label + ": OCR หน้า 1/1");
-      return window.OcrClient.pagesOf(await window.OcrClient.read(file), 1);
+      return window.OcrClient.pagesOf(await readMasked(file), 1);
     }
     var pages = [];
     await window.forEachPdfPageImage(file, async function (image, n, total) {
       progress(label + ": OCR หน้า " + n + "/" + total);
-      pages = pages.concat(window.OcrClient.pagesOf(await window.OcrClient.read(image), n));
+      pages = pages.concat(window.OcrClient.pagesOf(await readMasked(image), n));
     });
     return pages;
   }
@@ -175,7 +179,7 @@
     var batchRef = projectRef.collection("importBatches").doc(importId);
     await batchRef.set({
       fileName: file.name, fileSizeBytes: file.size, status: "processing", verdictMode: VERDICT_MODE,
-      ocrEngine: "OpenThai2.0-OCR-Text", ownerUserId: user.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      ocrEngine: "OpenThai2.0-OCR-Text", piiMaskVersion: window.PiiMask.VERSION, ownerUserId: user.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     });
 
     try {

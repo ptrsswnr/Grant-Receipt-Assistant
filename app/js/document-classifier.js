@@ -48,6 +48,38 @@
     return best;
   }
 
+  // ─── ไฟล์เดียวหลายเอกสาร (2026-11-29) ───
+  // PDF หนึ่งไฟล์มักรวมหลายเอกสาร (เช่น วจ.1 สองใบ + สำเนาบัตรประชาชน) — classifyDocument ให้ได้แค่ประเภทเดียว
+  // จึงหา "บรรทัดหัวเอกสาร": บรรทัดที่คำสำคัญของเอกสารชนิดหนึ่งอยู่ใกล้ต้นบรรทัด (ไม่เกิน 12 ตัวอักษรหลังตัดวงเล็บ/
+  // เครื่องหมายนำหน้า) — คำที่อยู่กลางประโยค เช่น "...ไม่สามารถออกใบเสร็จรับเงินได้" ไม่นับเป็นหัวเอกสาร
+  var HEADING_MAX_OFFSET = 12;
+  function headingType(line, documentTypesById) {
+    var text = normalize(line).replace(/^[(\[\-–•*:.]+/, "");
+    var best = null;
+    var bestLen = 0;
+    Object.keys(documentTypesById || {}).forEach(function (id) {
+      keywordsFor(documentTypesById[id]).forEach(function (kw) {
+        var k = normalize(kw);
+        var idx = text.indexOf(k);
+        if (idx !== -1 && idx <= HEADING_MAX_OFFSET && k.length > bestLen) { best = id; bestLen = k.length; }
+      });
+    });
+    return best;
+  }
+
+  // คืนรายชื่อ documentTypeId ทุกชนิดที่มีหัวเอกสารอยู่ในข้อความ (เรียงตามลำดับที่พบ ไม่ซ้ำ)
+  // ไม่พบหัวเอกสารเลย → ใช้ classifyDocument ทั้งข้อความแบบเดิม ([] ถ้าเดาไม่ได้)
+  function classifyDocuments(ocrText, documentTypesById) {
+    var found = [];
+    String(ocrText || "").split(/\r?\n/).forEach(function (line) {
+      var id = headingType(line, documentTypesById);
+      if (id && found.indexOf(id) === -1) found.push(id);
+    });
+    if (found.length) return found;
+    var one = classifyDocument(ocrText, documentTypesById);
+    return one ? [one] : [];
+  }
+
   // attestations (สิ่งที่ต้องมี "บนตัวเอกสาร" เช่นตราประทับ) — จับคำสำคัญที่ปรากฏบนตราประทับจริง
   // ไม่ใช่ข้อความอธิบายเต็มประโยคใน data.js (ซึ่งยาวเกินจะไปปรากฏบนเอกสารตรงๆ)
   // ข้อความบนตรายางแต่ละแบบ (พบคำใดคำหนึ่งก็นับ) — "ได้รับพัสดุ" มาจากตราตรวจรับที่ใช้จริงในเอกสารของ
@@ -68,5 +100,5 @@
     return found;
   }
 
-  return { keywordsFor: keywordsFor, normalize: normalize, classifyDocument: classifyDocument, detectAttestations: detectAttestations };
+  return { keywordsFor: keywordsFor, normalize: normalize, classifyDocument: classifyDocument, classifyDocuments: classifyDocuments, headingType: headingType, detectAttestations: detectAttestations };
 });

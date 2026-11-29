@@ -163,12 +163,12 @@ test("every evidence chain requires the paid stamp", () => {
 });
 
 // คู่มือฉบับปรับปรุง หน้า 3, 47–48: ต้องได้รับอนุมัติจากคณะกรรมการก่อนดำเนินการ
-test("compensation, travel, TOR hire, equipment and software require committee pre-approval", () => {
+test("committee pre-approval is listed but not checked (owner 2026-11-29, rule set 2570.9)", () => {
   const needsApproval = ["ค่าตอบแทนนักศึกษาช่วยงาน (วิชาการ)", "ค่าตอบแทนอาสาสมัคร/ผู้ให้ข้อมูล", "ค่าที่พัก (โรงแรม)",
     "ค่าจ้างเหมาบริการ", "ค่าเช่ายานพาหนะ (รถตู้)", "ค่าครุภัณฑ์", "ค่าวัสดุโปรแกรมคอมพิวเตอร์/ค่าลิขสิทธิ์โปรแกรม"];
   for (const category of needsApproval) {
     const step = RuleEngine.requiredEvidence(category, 1000, ruleSet2570).steps.find((s) => s.documentTypeIds.includes("committee-pre-approval"));
-    assert.ok(step && step.required && step.timing === "before", category);
+    assert.ok(step && step.required === false && step.timing === "before", category);
   }
   const materials = RuleEngine.requiredEvidence("ค่าวัสดุสำนักงาน", 1000, ruleSet2570).steps;
   assert.ok(!materials.some((s) => s.documentTypeIds.includes("committee-pre-approval")));
@@ -537,4 +537,24 @@ test("contract extensions: the latest extension's end date is the contract end (
   const late = RuleEngine.evaluate({ category: "ค่าวัสดุสำนักงาน", amount: 1000, date: "2027-10-01", contract: c }, ruleSet2570, {});
   assert.equal(late.status, "ไม่เข้าเงื่อนไข");
   assert.match(late.explanation, /ขยายเวลาแล้ว 2 ครั้ง จากเดิมสิ้นสุด 30 ก\.ย\. 2569/);
+});
+
+test("buyer tax ID on a full tax invoice must be the university's (engine 1.9.0)", () => {
+  const base = { category: "ค่าวัสดุสำนักงาน", amount: 1000 };
+  const rs = ruleSet2570;
+  const run = (buyer) => RuleEngine.evaluate(Object.assign({}, base, buyer === undefined ? {} : { buyer }), rs, {});
+  // ไม่มีใบกำกับภาษีเต็มรูปแบบ → ไม่ตรวจข้อนี้
+  assert.ok(!run(undefined).findings.some((f) => f.group === "buyer"));
+  assert.ok(!run({ taxInvoiceText: null }).findings.some((f) => f.group === "buyer"));
+  const ok = run({ taxInvoiceText: "ลูกค้า มหาวิทยาลัยแม่ฟ้าหลวง\nเลขประจำตัวผู้เสียภาษีอากร/Tax ID 0994000209983" });
+  assert.equal(ok.findings.find((f) => f.group === "buyer").code, REASON.BUYER_TAX_ID_MATCHES);
+  const blurred = run({ taxInvoiceText: "Tax ID 0 9940 00209 98 8" });
+  assert.equal(blurred.findings.find((f) => f.group === "buyer").code, REASON.BUYER_TAX_ID_MATCHES);
+  const wrong = run({ taxInvoiceText: "ลูกค้า บริษัทอื่น\nเลขประจำตัวผู้เสียภาษี [เลขประจำตัว 13 หลัก]" });
+  const f = wrong.findings.find((x) => x.group === "buyer");
+  assert.equal(f.code, REASON.BUYER_TAX_ID_NOT_FOUND);
+  assert.equal(f.status, STATUS.FIX);
+  assert.equal(wrong.status, STATUS.FIX);
+  assert.match(wrong.explanation, /0994000209983/);
+  assert.equal(RuleEngine.findUniversityTaxId("0994000201111"), null); // ต่าง 3 หลักขึ้นไปไม่นับ
 });

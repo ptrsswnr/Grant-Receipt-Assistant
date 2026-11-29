@@ -81,6 +81,7 @@ async function main() {
     engineVersion: results[0] ? results[0].engineVersion : null,
     ruleSetVersion: ruleSet.versionLabel,
     ocrModel: "OpenThai 2.0 (local, research/ocr/server.py)",
+    piiMaskVersion: require("../../app/js/pii-mask.js").VERSION,
     llmModel: results.find((r) => r.llmModel) ? results.find((r) => r.llmModel).llmModel : null,
     promptVersion: results.find((r) => r.promptVersion) ? results.find((r) => r.promptVersion).promptVersion : null,
   };

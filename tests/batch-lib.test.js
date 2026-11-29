@@ -18,7 +18,7 @@ const caseDef = {
   id: "case001", dir: __dirname, fundSourceId: "fundsource002",
   category: "ค่าวัสดุสำนักงาน", amount: 3200, financeVerdict: "ผ่าน",
   files: [
-    { fileName: "receipt.jpg", ocrText: "ใบเสร็จรับเงิน/ใบกำกับภาษีเต็มรูปแบบ จ่ายแล้ว" },
+    { fileName: "receipt.jpg", ocrText: "ใบเสร็จรับเงิน/ใบกำกับภาษีเต็มรูปแบบ จ่ายแล้ว ผู้ซื้อ มหาวิทยาลัยแม่ฟ้าหลวง เลขประจำตัวผู้เสียภาษี 0994000209983" },
     { fileName: "inspection.jpg", ocrText: "รูปถ่ายพัสดุ ณ เวลาที่ตรวจรับ ตรวจรับพัสดุ เรียบร้อย" },
   ],
 };
@@ -111,5 +111,22 @@ test("resultsToCsv produces a header plus one row per result with dotted-path fi
   const lines = csv.split("\n");
   assert.equal(lines.length, 2);
   assert.match(lines[0], /^id,category,amount.*,ocrErrors,llmVerdict\.error$/);
-  assert.match(lines[1], /^case001,ค่าวัสดุสำนักงาน,3200,ผ่าน,ผ่าน,ผ่าน,WITHIN_CAP,,,,,,,,,,,2570\.4,1\.5\.0,12,0,$/);
+  assert.match(lines[1], /^case001,ค่าวัสดุสำนักงาน,3200,ผ่าน,ผ่าน,ผ่าน,WITHIN_CAP,,,,,,,,,,,,2570\.4,1\.5\.0,12,0,$/);
+});
+
+test("batch cases send and store only masked OCR text, with one person label for the whole case (2026-11-29)", async () => {
+  const masked = {
+    id: "case-pii", dir: __dirname, fundSourceId: "fundsource002",
+    category: "ค่าวัสดุสำนักงาน", amount: 500, financeVerdict: "ผ่าน",
+    files: [
+      { fileName: "vj1.jpg", ocrText: "ใบสำคัญรับเงิน (วจ.1)\nข้าพเจ้า นายสมชาย ใจดี โทร 081-234-5678" },
+      { fileName: "id.jpg", ocrText: "บัตรประจำตัวประชาชน\nเลขประจำตัวประชาชน 1 2345 67890 12 3\nชื่อตัวและชื่อสกุล นาย สมชาย ใจดี\nวันบัตรหมดอายุ 12 มี.ค. 2571" },
+    ],
+  };
+  const result = await lib.runCase(masked, ruleSet, documentNames, documentTypesById, { OcrClient: null, AiClient: null }, { verdictMode: "rule" });
+  const all = result.ocrRaw.map((f) => f.text).join("\n");
+  assert.doesNotMatch(all, /สมชาย|081|12345/);
+  assert.match(result.ocrRaw[0].text, /นาย\[บุคคล-A\]/);
+  assert.match(result.ocrRaw[1].text, /ชื่อผู้ถือบัตร: นาย\[บุคคล-A\]/);
+  assert.match(result.ocrRaw[1].text, /วันบัตรหมดอายุ: 2028-03-12/);
 });
