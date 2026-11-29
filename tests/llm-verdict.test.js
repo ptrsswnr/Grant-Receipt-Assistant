@@ -82,7 +82,7 @@ test("prompt gives precomputed budget numbers per line and asks for a budget_che
     { id: "line020", group: "หมวดค่าใช้สอย", itemName: "ค่าแท็กซี่", total: 700, spentBefore: 0, ruleCategory: "ค่าแท็กซี่ (เดินทางปฏิบัติงาน)" },
   ];
   const prompt = buildPrompt("x", ruleSet, {}, { category: "ค่าวัสดุคอมพิวเตอร์", amount: 5210.28, estimate });
-  assert.equal(PROMPT_VERSION, "1.9.2");
+  assert.equal(PROMPT_VERSION, "1.9.3");
   // line011: 4,747.66 + 5,210.28 = 9,957.94 of 5,000 (over the line), group 9,957.94 of 10,000 (within)
   assert.match(prompt, /\[line011\][^\n]*รายการรวมใบนี้ 9,957\.94 บาท จากที่ตั้งไว้ 5,000 บาท \(เกินรายการ 4,957\.94 บาท\)[^\n]*หมวดรวมใบนี้ 9,957\.94 บาท จากที่ตั้งไว้ 10,000 บาท \(ไม่เกินหมวด\), หมวดนี้ถัวได้, รายการนี้ถัวได้/);
   assert.match(prompt, /\[line020\][^\n]*รายการนี้ห้ามถัว/);
@@ -314,4 +314,14 @@ test("cap 'over' against a per-person cap the model itself named becomes not_app
   const perTime = await run({ rule_ref: "[x]", cap: 100, unit: null, amount: 200, result: "over" });
   assert.equal(perTime.cap_check.result, "over");
   assert.equal(perTime.cap_rejected, null);
+});
+
+test("a 'match' quoting a line that is not a project-name line becomes not_found, not mismatch (1.9.3)", async () => {
+  const { evaluateWithLlm } = require("../app/js/llm-verdict.js");
+  const ruleSet = { ruleItems: [{ id: "ruleitem019", categoryName: "ค่าวัสดุสำนักงาน", evidenceChainId: null }], evidenceChains: {} };
+  const r = await evaluateWithLlm("x", ruleSet, {}, { category: "ค่าวัสดุสำนักงาน", amount: 100, projectName: "การทดลองที่1" },
+    { aiClient: { chat: async () => JSON.stringify({ verdict: "pass", issues: [], rule_refs: [], recommendation: "", project_check: { quote: "ที่อยู่ : มหาวิทยาลัยแม่ฟ้าหลวง [ที่อยู่]", result: "match" } }), extractJson: (t) => JSON.parse(t), modelName: () => "m" } });
+  assert.equal(r.project_check.result, "not_found");
+  assert.equal(r.verdict, "pass");
+  assert.ok(!r.issues.some((i) => i.type === "project_check"));
 });

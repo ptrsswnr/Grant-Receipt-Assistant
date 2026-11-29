@@ -61,3 +61,40 @@ test("baht and satang split onto two lines are joined (100 / 00 → 100.00, not 
   assert.equal(extractFields(lines(["ใบสำคัญรับเงิน", "จำนวนเงิน", "บาท", "100", "00", "รวมทั้งสิ้น", "100", "00"])).amount, 100);
   assert.equal(extractFields(lines(["รวมเงินทั้งสิ้น", "1,250", "50"])).amount, 1250.5);
 });
+
+test("a file holding two receipts is detected per page and the chosen receipt's pages are kept (2026-11-29)", () => {
+  const OC = require("../app/js/ocr-client.js");
+  const L = (arr) => arr.map((t) => ({ text: t, confidence: 0.95 }));
+  const result = { lines: [], pages: [
+    { lines: L(["ใบเสร็จรับเงิน/ใบกำกับภาษี", "รวมเงินทั้งสิ้น / GRAND TOTAL", "5,575.00", "SUB TOTAL 5,210.28"]) },
+    { lines: L(["ใบเสร็จรับเงิน/ใบกำกับภาษี (สำเนา)", "รวมเงินทั้งสิ้น 5,575.00"]) },
+    { lines: L(["ใบเสร็จรับเงิน/ใบกำกับภาษี", "รวมเงินทั้งสิ้น", "5,080", "00"]) },
+    { lines: L(["รูปถ่ายพัสดุ ณ เวลาที่ตรวจรับ"]) },
+  ] };
+  const r = OC.receiptTotals(result);
+  assert.deepEqual(r.totals, [5575, 5080]);
+  const kept = OC.keepReceiptPages(result, 5080);
+  assert.deepEqual(kept.keptPages, [3, 4]);
+  assert.equal(kept.lines.length, 5);
+  // สองใบยอดเท่ากัน (เช่น วจ.1 สองคน คนละ 100) ไม่ถือว่าหลายใบ
+  assert.deepEqual(OC.receiptTotals({ lines: L(["รวมทั้งสิ้น 100.00", "รวมทั้งสิ้น 100.00"]) }).totals, [100]);
+});
+
+test("two receipts in one page/text are split at receipt headings; header lines go with the totals that follow (2026-11-29)", () => {
+  const OC = require("../app/js/ocr-client.js");
+  const lines = ["บริษัท ตัวอย่าง", "ใบเสร็จรับเงิน/ใบกำกับภาษี (ต้นฉบับ)", "RECEIPT / TAX INVOICE", "รายการ A", "จ่ายแล้ว", "รวมเงินทั้งสิ้น", "5,575.00",
+    "ใบเสร็จรับเงิน/ ใบกำกับภาษี", "รายการ B", "รวมเงินทั้งสิ้น", "5,080.00", "ได้รับพัสดุตามใบส่งของเรียบร้อยแล้ว"];
+  assert.deepEqual(OC.keepReceiptSegments(lines, 5080), ["ใบเสร็จรับเงิน/ ใบกำกับภาษี", "รายการ B", "รวมเงินทั้งสิ้น", "5,080.00", "ได้รับพัสดุตามใบส่งของเรียบร้อยแล้ว"]);
+  assert.deepEqual(OC.keepReceiptSegments(lines, 5575), lines.slice(0, 7));
+  // หน้าเดียวมีสองใบ → keepReceiptPages ตัดในหน้าด้วย
+  const kept = OC.keepReceiptPages({ lines: lines.map((t) => ({ text: t, confidence: 1 })) }, 5080);
+  assert.equal(kept.lines.length, 5);
+});
+
+test("the next receipt's company header above its heading goes with that receipt (2026-11-29)", () => {
+  const OC = require("../app/js/ocr-client.js");
+  const lines = ["ใบเสร็จรับเงิน/ใบกำกับภาษี (ต้นฉบับ)", "รายการ A", "รวมเงินทั้งสิ้น 5,575.00", "ได้รับพัสดุตามใบส่งของเรียบร้อยแล้ว",
+    "บริษัท ตัวอย่าง จำกัด", "เลขประจำตัวผู้เสียภาษี : [เลขประจำตัว 13 หลัก]", "ใบเสร็จรับเงิน/ ใบกำกับภาษี", "ลูกค้า มหาวิทยาลัย", "รวมเงินทั้งสิ้น 5,080.00"];
+  assert.deepEqual(OC.keepReceiptSegments(lines, 5575), lines.slice(0, 4));
+  assert.deepEqual(OC.keepReceiptSegments(lines, 5080), lines.slice(4));
+});

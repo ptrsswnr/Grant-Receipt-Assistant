@@ -278,6 +278,151 @@ var SAMPLE_VENDORS = [
     });
   }
 
+  function baht(n) {
+    return "฿" + Number(n).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // ไฟล์เดียวมียอดรวมทั้งสิ้นหลายยอด — ถามว่าใบนี้คือยอดไหน หรือรวมทุกใบเป็นค่าใช้จ่ายเดียว
+  // คืน ยอดที่เลือก (number) / "all" / null (ยกเลิก)
+  function askWhichReceipt(fileName, totals) {
+    var section = document.getElementById("multiReceiptSection");
+    var optionsBox = document.getElementById("multiReceiptOptions");
+    var warning = document.getElementById("multiReceiptWarning");
+    var submit = document.getElementById("multiReceiptSubmit");
+    var cancel = document.getElementById("multiReceiptCancel");
+    document.getElementById("multiReceiptText").textContent =
+      "ไฟล์ \"" + fileName + "\" มียอดรวมทั้งสิ้น " + totals.length + " ยอด กรุณาเลือกว่าใบเสร็จที่กำลังส่งตรวจคือยอดไหน " +
+      "ระบบจะตรวจเฉพาะหน้าของใบนั้น (หน้าที่ไม่มียอด เช่น รูปถ่าย ยังรวมอยู่)";
+    var sum = totals.reduce(function (a, b) { return a + b; }, 0);
+    var choices = totals.map(function (t) { return { value: String(t), label: "ใบเสร็จยอด " + baht(t) }; })
+      .concat([{ value: "all", label: "ทุกใบรวมกันเป็นค่าใช้จ่ายเดียว (รวม " + baht(sum) + ")" }]);
+    optionsBox.innerHTML = choices.map(function (c, i) {
+      return '<label class="row row-align-center" style="gap:8px; cursor:pointer; margin-bottom:6px;">' +
+        '<input type="radio" name="multiReceiptChoice" value="' + esc(c.value) + '" style="width:auto; flex:0 0 auto;"' + (i === 0 ? " checked" : "") + '>' +
+        '<span class="text-body">' + esc(c.label) + '</span></label>';
+    }).join("");
+    warning.style.display = "none";
+    section.hidden = false;
+    return new Promise(function (resolve) {
+      function done(value) {
+        submit.removeEventListener("click", onSubmit);
+        cancel.removeEventListener("click", onCancel);
+        section.hidden = true;
+        resolve(value);
+      }
+      function onSubmit() {
+        var picked = optionsBox.querySelector("input[name=multiReceiptChoice]:checked");
+        if (!picked) { warning.textContent = "กรุณาเลือกหนึ่งรายการ"; warning.style.display = "block"; return; }
+        done(picked.value === "all" ? "all" : Number(picked.value));
+      }
+      function onCancel() { done(null); }
+      submit.addEventListener("click", onSubmit);
+      cancel.addEventListener("click", onCancel);
+    });
+  }
+
+  // โครงการมีใบที่ยอดและวันที่เดียวกันแล้ว — ถามในหน้าเว็บ (ไม่ใช้ confirm() ของเบราว์เซอร์ ซึ่งผู้ใช้ปิดไว้ได้
+  // แล้วจะตอบ "ยกเลิก" เองโดยไม่มีกล่องขึ้น) คืน true = บันทึกต่อ, false = ไม่บันทึกใบนี้
+  function askDuplicate(dupId, amount, dupDate, partLabel) {
+    var section = document.getElementById("duplicateSection");
+    var save = document.getElementById("duplicateSave");
+    var skip = document.getElementById("duplicateSkip");
+    document.getElementById("duplicateText").textContent =
+      (partLabel ? partLabel + ": " : "") + "โครงการนี้มีใบเสร็จ " + dupId + " ยอด " + baht(amount) +
+      (dupDate ? " วันที่ " + dupDate : "") + " อยู่แล้ว ใบที่กำลังบันทึกอาจเป็นใบเดียวกัน " +
+      "ถ้าเป็นใบเดิมที่แก้ไขแล้ว ให้ใช้ปุ่ม \"ส่งฉบับแก้ไข\" ของใบ " + dupId + " แทน";
+    section.hidden = false;
+    return new Promise(function (resolve) {
+      function done(value) {
+        save.removeEventListener("click", onSave);
+        skip.removeEventListener("click", onSkip);
+        section.hidden = true;
+        resolve(value);
+      }
+      function onSave() { done(true); }
+      function onSkip() { done(false); }
+      save.addEventListener("click", onSave);
+      skip.addEventListener("click", onSkip);
+    });
+  }
+
+  // แบ่งไฟล์ที่ OCR แล้วเป็นใบเสร็จ (part) — ดูคอมเมนต์ขั้น 1b ในปุ่มอัปโหลด
+  async function planReceiptParts(ocrNew, files) {
+    var multi = [];
+    ocrNew.forEach(function (f, i) {
+      if (!f.ocrResult) return;
+      var totals = window.OcrClient.receiptTotals(f.ocrResult).totals;
+      if (totals.length >= 2) multi.push({ index: i, totals: totals });
+    });
+    var whole = { ocrNew: ocrNew, chosenAmount: null, multiReceiptChoices: [], primaryIndex: 0, label: "", single: true };
+    if (!multi.length) return [whole];
+
+    function keepOnly(index, amount) {
+      var kept = window.OcrClient.keepReceiptPages(ocrNew[index].ocrResult, amount);
+      return ocrNew.map(function (f, i) {
+        return i === index ? Object.assign({}, f, { ocrResult: kept, text: window.OcrClient.textForAi(kept), lines: kept.lines || [] }) : f;
+      });
+    }
+    function partFor(m, amount, method, label) {
+      return {
+        ocrNew: keepOnly(m.index, amount), chosenAmount: amount, primaryIndex: m.index, label: label, single: true,
+        multiReceiptChoices: [{ fileName: ocrNew[m.index].fileName, totals: m.totals, chosen: amount, method: method }],
+      };
+    }
+
+    // ฉบับแก้ไข: หาใบเดิมในไฟล์ — ยอดเดิม แล้ววันที่เดิม
+    if (revision && multi.length === 1) {
+      var m0 = multi[0];
+      var oldAmount = revision.data.confirmedAmount;
+      if (m0.totals.indexOf(oldAmount) !== -1) {
+        return [partFor(m0, oldAmount, "revision-amount", "ไฟล์มีใบเสร็จ " + m0.totals.length + " ใบ — จับคู่ใบเดิมจากยอด " + baht(oldAmount) + " อัตโนมัติ")];
+      }
+      var oldDate = revision.data.confirmedDate;
+      var byDate = oldDate ? m0.totals.filter(function (t) {
+        return window.OcrClient.extractFields(window.OcrClient.keepReceiptPages(ocrNew[m0.index].ocrResult, t)).date === oldDate;
+      }) : [];
+      if (byDate.length === 1) {
+        return [partFor(m0, byDate[0], "revision-date", "ไฟล์มีใบเสร็จ " + m0.totals.length + " ใบ — จับคู่ใบเดิมจากวันที่ " + oldDate + " อัตโนมัติ (ยอดใหม่ " + baht(byDate[0]) + ")")];
+      }
+    }
+    // อัปโหลดใหม่ ไฟล์เดียวที่มีหลายใบ: แยกเป็นใบละรายการ
+    if (!revision && multi.length === 1) {
+      var m1 = multi[0];
+      return m1.totals.map(function (t, k) {
+        var p = partFor(m1, t, "split", "ไฟล์มีใบเสร็จ " + m1.totals.length + " ใบ — แยกอัตโนมัติ ใบที่ " + (k + 1) + " ยอด " + baht(t));
+        p.single = false;
+        return p;
+      });
+    }
+    // ที่เหลือ (ฉบับแก้ไขที่จับคู่ไม่ได้ หรือหลายไฟล์ที่มีหลายใบ): ถามผู้ใช้ทีละไฟล์
+    var current = ocrNew;
+    var choices = [];
+    var chosenAmount = null;
+    for (var k = 0; k < multi.length; k++) {
+      var m = multi[k];
+      aiProcessingText.textContent = "ไฟล์นี้มีใบเสร็จหลายใบ และระบบจับคู่เองไม่ได้ — รอเลือกใบที่ส่งตรวจด้านล่าง";
+      var pick = await askWhichReceipt(ocrNew[m.index].fileName, m.totals);
+      aiProcessingText.textContent = "กำลังตรวจสอบต่อ...";
+      if (pick === null) {
+        var cancelErr = new Error("ยกเลิกแล้ว — ไฟล์ \"" + ocrNew[m.index].fileName + "\" มีใบเสร็จหลายใบ กรุณาแยกเป็นไฟล์ละใบ หรือใช้ \"นำเข้าไฟล์สแกนทั้งโครงการ\"");
+        cancelErr.userCancelled = true;
+        throw cancelErr;
+      }
+      choices.push({ fileName: ocrNew[m.index].fileName, totals: m.totals, chosen: pick, method: "user" });
+      if (pick === "all") {
+        if (chosenAmount === null) chosenAmount = m.totals.reduce(function (a, b) { return a + b; }, 0);
+        continue;
+      }
+      var kept = window.OcrClient.keepReceiptPages(current[m.index].ocrResult, pick);
+      current = current.map(function (f, i) {
+        return i === m.index ? Object.assign({}, f, { ocrResult: kept, text: window.OcrClient.textForAi(kept), lines: kept.lines || [] }) : f;
+      });
+      if (chosenAmount === null) chosenAmount = pick;
+    }
+    var label = "ไฟล์มีใบเสร็จหลายใบ ผู้ใช้เลือก" + (choices.some(function (c) { return c.chosen === "all"; }) ? "รวมทุกใบ" : "ใบยอด " + baht(chosenAmount));
+    return [{ ocrNew: current, chosenAmount: chosenAmount, multiReceiptChoices: choices, primaryIndex: multi[0].index, label: label, single: true }];
+  }
+
   function randomAiData() {
     var category = window.RECEIPT_DATA.categories[Math.floor(Math.random() * window.RECEIPT_DATA.categories.length)];
     var amount = Math.round((Math.random() * 4700 + 100) * 100) / 100;
@@ -452,14 +597,26 @@ var SAMPLE_VENDORS = [
       var testMode = TEST_MODE_AVAILABLE && document.getElementById("testModeCheckbox").checked;
       var ocrNew = await ocrAllFiles(files, maskSession, testMode ? projectSelect.options[projectSelect.selectedIndex].textContent : null);
 
+      // 1b) ไฟล์เดียวมีใบเสร็จหลายใบ (ยอดรวมทั้งสิ้นต่างกัน) — แยกให้อัตโนมัติ (เจ้าของโครงการ 2026-11-29)
+      //   (2026-11-29: PDF เดียวมีใบกำกับภาษี ฿5,575 และ ฿5,080 ฉบับแก้ไขของใบหนึ่งจึงอ่านยอดของอีกใบจนกลายเป็นใบซ้ำ)
+      //   - ฉบับแก้ไข: จับคู่ใบเดิมเอง จากยอดเงินเดิม แล้วจากวันที่เดิม — จับคู่ไม่ได้จึงถามผู้ใช้
+      //   - อัปโหลดใหม่: แยกเป็นใบเสร็จละรายการ (ไฟล์อื่นที่แนบมาด้วยใช้ประกอบทุกใบ)
+      //     ถ้ามีหลายไฟล์ที่มีหลายใบในคราวเดียว แยกไม่ได้ชัดเจน จึงถามผู้ใช้ทีละไฟล์แบบเดิม
+      var parts = await planReceiptParts(ocrNew, files);
+      // ตรวจและบันทึกใบเสร็จหนึ่งใบ (หนึ่ง part) — ขั้น 2–7 เดิม
+      // part: { ocrNew, chosenAmount, multiReceiptChoices, primaryIndex, label, single }
+      async function processPart(part) {
+      var ocrNew = part.ocrNew;
+      var chosenAmount = part.chosenAmount;
+      var multiReceiptChoices = part.multiReceiptChoices;
       // 2) อ่านยอดเงิน/วันที่/หมวด/ชื่อร้าน — ใช้ไฟล์รูปภาพแรก (หรือ pdf หน้าแรกที่แปลงแล้ว) ให้ AI
       // จริงอ่านถ้าตั้งค่าไว้ (js/receipt-ai.js) ไม่งั้นดึงจากข้อความ OCR ตรงๆ ไม่งั้นใช้ข้อมูลจำลอง
       //    ฉบับแก้ไขแบบเพิ่มเอกสาร: ไม่อ่านใหม่ ใช้ค่าที่บันทึกไว้ในใบเดิม
       var aiData;
       var aiModeNote;
       var usedRealAi = false;
-      var primaryFile = files[0] || null;
-      var primaryOcrResult = ocrNew[0] && ocrNew[0].ocrResult;
+      var primaryFile = files[part.primaryIndex] || files[0] || null;
+      var primaryOcrResult = ocrNew[part.primaryIndex] && ocrNew[part.primaryIndex].ocrResult;
       var aiReady = window.AiClient && window.AiClient.isConfigured();
       if (!keepFields) aiProcessingText.textContent = "กำลังอ่านยอดเงิน วันที่ และหมวดค่าใช้จ่าย...";
       // ส่งรูปให้ AI เฉพาะเมื่อตั้ง PRIVACY_CONFIG.sendImagesToAi — ค่าเริ่มต้นส่งแค่ข้อความ OCR ที่ปิดข้อมูลแล้ว
@@ -496,6 +653,11 @@ var SAMPLE_VENDORS = [
       if (revision && !keepFields) aiModeNote = "ฉบับแก้ไข (แทนที่ทั้งชุด): " + aiModeNote;
 
       // อ่านยอดไม่ได้ → null (ไม่ใช่ NaN) เพื่อให้หน้าจอแสดง "-" และ rule engine ตอบ INVALID_AMOUNT
+      // ผู้ใช้เลือกยอดเองเพราะไฟล์มีหลายใบ — ใช้ยอดที่เลือก (ฉบับแก้ไขแบบเพิ่มเอกสารใช้ยอดเดิมอยู่แล้ว)
+      if (chosenAmount !== null && !keepFields) {
+        aiData.confirmedAmount = chosenAmount;
+        aiModeNote += " — " + part.label;
+      }
       var parsedAmount = parseFloat(aiData.confirmedAmount);
       var confirmedAmount = isFinite(parsedAmount) ? parsedAmount : null;
       var confirmedDate = isIsoDate(aiData.confirmedDate) ? aiData.confirmedDate : "";
@@ -507,7 +669,7 @@ var SAMPLE_VENDORS = [
       // อ่านวันที่ไม่ได้ (เช่น เขียนด้วยลายมือ) → ให้ผู้ใช้กรอกเองเฉพาะกรณีนี้ (เจ้าของโครงการ 2026-11-29)
       // ข้ามได้ — ข้อระยะเวลาสัญญาจะเป็น "ยังไม่ได้ตรวจ"
       if (!confirmedDate && !keepFields && files.length > 0) {
-        aiProcessingText.textContent = "อ่านวันที่ในใบเสร็จไม่ได้ — รอกรอกวันที่ด้านล่าง";
+        aiProcessingText.textContent = "อ่านวันที่ในใบเสร็จไม่ได้" + (part.single ? "" : " (" + part.label + ")") + " — รอกรอกวันที่ด้านล่าง";
         var manualDate = await askManualDate();
         if (manualDate) {
           confirmedDate = manualDate;
@@ -536,7 +698,7 @@ var SAMPLE_VENDORS = [
       var budget = await matchBudget(projectId, confirmedCategory);
 
       var summaryAmountValue = parseFloat(document.getElementById("summaryAmount").value);
-      var summary = isNaN(summaryAmountValue) ? undefined : { amount: summaryAmountValue };
+      var summary = isNaN(summaryAmountValue) || !part.single ? undefined : { amount: summaryAmountValue };
 
       // 5) ตรวจตามระเบียบ — รัน rule-engine เสมอ (ใช้คำนวณกลุ่มประมาณการ/เอกสาร + เก็บไว้ตรวจสอบย้อนหลัง)
       aiProcessingText.textContent = "กำลังตรวจสอบตามระเบียบแหล่งทุน...";
@@ -564,6 +726,21 @@ var SAMPLE_VENDORS = [
 
       // 7) บันทึกใบเสร็จ — เก็บผลดิบของทุกขั้นแยกกันเสมอ (ocrRaw, documentClassification, llmVerdict,
       // ruleCheck) เพื่อย้อนวิเคราะห์ว่าความผิดพลาดเกิดที่ขั้นไหนได้ ไม่ทิ้งอะไรแม้ขั้นนั้นจะ fallback
+      // ใบที่ยอดและวันที่เดียวกันในโครงการนี้มีอยู่แล้ว → อาจเป็นใบซ้ำ ถามก่อนบันทึก (2026-11-29)
+      if (confirmedAmount !== null) {
+        var sameAmount = await projectRefFor(projectId).collection("receipts").where("confirmedAmount", "==", confirmedAmount).get();
+        var dup = sameAmount.docs.filter(function (d) {
+          return (!revision || d.id !== revision.ref.id) && (!confirmedDate || !d.data().confirmedDate || d.data().confirmedDate === confirmedDate);
+        })[0];
+        if (dup) {
+          aiProcessingText.textContent = "พบใบเสร็จที่อาจซ้ำ — รอเลือกด้านล่าง";
+          var saveAnyway = await askDuplicate(dup.id, confirmedAmount, dup.data().confirmedDate || null, part.single ? "" : part.label);
+          aiProcessingText.textContent = "กำลังตรวจสอบต่อ...";
+          // ข้ามใบนี้ (ใบอื่นในไฟล์เดียวกันยังตรวจต่อ) — ไม่บันทึก ไม่อัปโหลดไฟล์
+          if (!saveAnyway) return { skipped: true, duplicateOf: dup.id, values: { confirmedAmount: confirmedAmount, confirmedDate: confirmedDate } };
+        }
+      }
+
       aiProcessingText.textContent = "กำลังบันทึกข้อมูลใบเสร็จ...";
       var receiptRef = revision
         ? revision.ref
@@ -575,6 +752,8 @@ var SAMPLE_VENDORS = [
         confirmedDate: confirmedDate,
         // ai / ocr / manual (ผู้ใช้กรอกเพราะระบบอ่านไม่ได้) / previous (ฉบับแก้ไขใช้ของเดิม) / demo / null
         dateSource: dateSource,
+        // ไฟล์ที่มีใบเสร็จหลายใบ: ยอดทั้งหมดที่พบและใบที่ผู้ใช้เลือก (null = ไม่มีไฟล์แบบนี้)
+        multiReceiptChoice: multiReceiptChoices.length ? multiReceiptChoices : null,
         confirmedCategory: confirmedCategory,
         confirmedVendorName: confirmedVendorName,
         status: finalStatus,
@@ -694,14 +873,25 @@ var SAMPLE_VENDORS = [
         aiModeNote = "ใบเสร็จ " + revision.id + " ฉบับแก้ไขครั้งที่ " + revisionNumber + " · ผลก่อนแก้ไข: " +
           (revision.data.status || "-") + " (เก็บไว้ในประวัติ) · " + aiModeNote;
       }
-      showCheckResult({
-        confirmedAmount: confirmedAmount, confirmedDate: confirmedDate,
-        confirmedCategory: confirmedCategory, confirmedVendorName: confirmedVendorName,
-      }, { status: finalStatus, aiExplanation: finalExplanation }, projectName, aiModeNote, classification, usedRealAi);
+      return {
+        receiptId: receiptRef.id,
+        values: { confirmedAmount: confirmedAmount, confirmedDate: confirmedDate, confirmedCategory: confirmedCategory, confirmedVendorName: confirmedVendorName },
+        checkResult: { status: finalStatus, aiExplanation: finalExplanation },
+        projectName: projectName, aiModeNote: aiModeNote, classification: classification, usedRealAi: usedRealAi,
+      };
+      }
+
+      var results = [];
+      for (var pi = 0; pi < parts.length; pi++) {
+        if (parts.length > 1) aiProcessingText.textContent = "กำลังตรวจใบเสร็จที่ " + (pi + 1) + "/" + parts.length + " (" + parts[pi].label + ")...";
+        results.push(await processPart(parts[pi]));
+      }
+      showCheckResults(results);
       goToStep(3);
     } catch (err) {
       goToStep(1);
-      warn("ประมวลผลไม่สำเร็จ: " + err.message + " (เช็ค Firestore Rules หรือการเชื่อมต่อ Google Drive ว่าเปิดให้เขียนได้หรือยัง)");
+      // ผู้ใช้ยกเลิกเอง ไม่ใช่ระบบผิดพลาด — ไม่ต้องบอกให้เช็ค Firestore/Drive
+      warn(err.userCancelled ? err.message : "ประมวลผลไม่สำเร็จ: " + err.message + " (เช็ค Firestore Rules หรือการเชื่อมต่อ Google Drive ว่าเปิดให้เขียนได้หรือยัง)");
     } finally {
       step1Button.disabled = false;
     }
@@ -717,6 +907,28 @@ var SAMPLE_VENDORS = [
   function formatCurrency(amount) {
     if (typeof amount !== "number") return "-";
     return "฿" + amount.toLocaleString("th-TH", { minimumFractionDigits: 2 });
+  }
+
+  // ผลของทุกใบที่บันทึกในการอัปโหลดครั้งนี้ (แยกอัตโนมัติได้หลายใบ)
+  function showCheckResults(results) {
+    var saved = results.filter(function (r) { return !r.skipped; });
+    var skipped = results.filter(function (r) { return r.skipped; });
+    var html = "";
+    if (results.length > 1) {
+      html += '<div class="banner banner--info"><p class="text-body">ไฟล์ที่อัปโหลดมีใบเสร็จ ' + results.length + ' ใบ ระบบแยกเป็นใบเสร็จละรายการให้แล้ว' +
+        (saved.length ? ': ' + saved.map(function (r) { return esc(r.receiptId) + " " + esc(formatCurrency(r.values.confirmedAmount)) + " (" + esc(r.checkResult.status) + ")"; }).join(", ") : "") +
+        '</p></div>';
+    }
+    if (skipped.length) {
+      html += '<div class="banner banner--warning"><p class="text-body">ไม่ได้บันทึก ' + skipped.length + ' ใบ เพราะเลือกไม่บันทึกใบที่อาจซ้ำ: ' +
+        skipped.map(function (r) { return esc(formatCurrency(r.values.confirmedAmount)) + " (ซ้ำกับ " + esc(r.duplicateOf) + ")"; }).join(", ") +
+        ' — ถ้าเป็นใบเดิมที่แก้ไขแล้ว ให้ใช้ปุ่ม "ส่งฉบับแก้ไข" ของใบนั้น</p></div>';
+    }
+    saved.forEach(function (r) {
+      showCheckResult(r.values, r.checkResult, r.projectName, r.aiModeNote, r.classification, r.usedRealAi);
+      html += document.getElementById("checkResult").innerHTML;
+    });
+    document.getElementById("checkResult").innerHTML = html;
   }
 
   function showCheckResult(values, checkResult, projectName, aiModeNote, classification, usedRealAi) {

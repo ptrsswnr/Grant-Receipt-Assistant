@@ -77,6 +77,85 @@
     return decimals.length ? Math.max.apply(null, decimals) : null;
   }
 
+  // ยอดรวมทั้งสิ้นทุกยอดในข้อความ (ไม่ซ้ำ ตามลำดับที่พบ) — ไม่นับยอดก่อนภาษี/ภาษี/ส่วนลด
+  function grandTotals(lines) {
+    lines = joinSplitSatang(lines.map(function (l) { return typeof l === "string" ? l : (l && l.text) || ""; }));
+    var out = [];
+    lines.forEach(function (l, i) {
+      if (!GRAND_TOTAL_KEYWORDS.test(l) || NOT_PAID_TOTAL.test(l)) return;
+      var nums = amountsOnLine(lines, i);
+      var v = nums.length ? nums[nums.length - 1] : null;
+      if (v !== null && out.indexOf(v) === -1) out.push(v);
+    });
+    return out;
+  }
+
+  // ไฟล์เดียวมีใบเสร็จหลายใบหรือไม่ (2026-11-29: PDF เดียวมีใบกำกับภาษี ฿5,575 และ ฿5,080 ทำให้ฉบับแก้ไขอ่านยอดของอีกใบ)
+  // คืน { totals: [ยอดไม่ซ้ำทั้งไฟล์], pages: [{ page, totals }] } — totals มากกว่า 1 ยอด = น่าจะมีหลายใบ
+  function receiptTotals(ocrResult) {
+    var pages = pagesOf(ocrResult, 1).map(function (p) { return { page: p.page, totals: grandTotals(p.lines) }; });
+    var all = [];
+    pages.forEach(function (p) { p.totals.forEach(function (t) { if (all.indexOf(t) === -1) all.push(t); }); });
+    return { totals: all, pages: pages };
+  }
+
+  // ใบเสร็จหลายใบในหน้าเดียวกัน/ข้อความเดียวกัน: แบ่งเป็นช่วงที่บรรทัดหัวใบเสร็จ แล้วเก็บเฉพาะช่วงของยอดที่เลือก
+  // ช่วงที่ไม่มียอดรวมเลย (เช่น หัวใบเสร็จหน้าแรก) รวมเข้ากับช่วงถัดไปที่มียอด; ท้ายไฟล์รวมเข้ากับช่วงสุดท้าย
+  var RECEIPT_HEADING = /ใบเสร็จรับเงิน|ใบกำกับภาษี|ใบคำคับภา|tax\s*invoice|receipt|ใบสำคัญรับเงิน/i;
+  function keepReceiptSegments(lines, amount) {
+    var texts = lines.map(function (l) { return typeof l === "string" ? l : (l && l.text) || ""; });
+    var starts = [0];
+    texts.forEach(function (t, i) { if (i > 0 && t.length < 60 && RECEIPT_HEADING.test(t)) starts.push(i); });
+    // หัวบริษัทผู้ขายของใบถัดไปมักอยู่เหนือบรรทัดหัวใบเสร็จ — ถอยจุดแบ่งขึ้นไปที่บรรทัด "บริษัท/ร้าน/หจก ..."
+    // (ไม่เกิน 8 บรรทัด และไม่ข้ามบรรทัดยอดรวมของใบก่อนหน้า)
+    starts = starts.map(function (s, k) {
+      if (k === 0) return s;
+      var best = s;
+      for (var i = s - 1; i > starts[k - 1] && i >= s - 8; i--) {
+        if (grandTotals([texts[i]]).length || GRAND_TOTAL_KEYWORDS.test(texts[i])) break;
+        if (/^\s*(บริษัท|ห้างหุ้นส่วน|หจก|บจก|ร้าน)/.test(texts[i])) best = i;
+      }
+      return best;
+    });
+    var segs = starts.map(function (s, k) { return { from: s, to: k + 1 < starts.length ? starts[k + 1] : texts.length }; });
+    segs.forEach(function (s) { s.totals = grandTotals(texts.slice(s.from, s.to)); });
+    var merged = [];
+    var pendingFrom = null;
+    segs.forEach(function (s) {
+      if (!s.totals.length) { if (pendingFrom === null) pendingFrom = s.from; return; }
+      merged.push({ from: pendingFrom !== null ? pendingFrom : s.from, to: s.to, totals: s.totals });
+      pendingFrom = null;
+    });
+    if (pendingFrom !== null) {
+      if (merged.length) merged[merged.length - 1].to = texts.length;
+      else return lines.slice();
+    }
+    var keep = merged.filter(function (s) { return s.totals.indexOf(amount) !== -1; });
+    if (!keep.length) return lines.slice();
+    var out = [];
+    keep.forEach(function (s) { out = out.concat(lines.slice(s.from, s.to)); });
+    return out;
+  }
+
+  // เก็บเฉพาะหน้าของใบที่เลือก: ตัดหน้าที่มียอดรวมทั้งสิ้นของใบอื่นออก (หน้าที่ไม่มียอดเลย เช่น รูปถ่าย/เอกสารประกอบ เก็บไว้)
+  // หน้าที่มีหลายใบในหน้าเดียว ตัดต่อด้วย keepReceiptSegments
+  function keepReceiptPages(ocrResult, amount) {
+    var pages = pagesOf(ocrResult, 1);
+    var kept = pages.filter(function (p) {
+      var t = grandTotals(p.lines);
+      return !t.length || t.indexOf(amount) !== -1;
+    }).map(function (p) {
+      var t = grandTotals(p.lines);
+      return t.length > 1 ? { page: p.page, lines: keepReceiptSegments(p.lines, amount) } : p;
+    });
+    var out = {};
+    Object.keys(ocrResult || {}).forEach(function (k) { out[k] = ocrResult[k]; });
+    out.pages = kept.map(function (p) { return { page: p.page, lines: p.lines }; });
+    out.lines = [].concat.apply([], kept.map(function (p) { return p.lines; }));
+    out.keptPages = kept.map(function (p) { return p.page; });
+    return out;
+  }
+
   var THAI_MONTHS = ["ม.ค", "ก.พ", "มี.ค", "เม.ย", "พ.ค", "มิ.ย", "ก.ค", "ส.ค", "ก.ย", "ต.ค", "พ.ย", "ธ.ค"];
 
   // ปี พ.ศ. (เช่น 2569 หรือ 69) แปลงเป็น ค.ศ.; ปี 2 หลักถือเป็น พ.ศ. เพราะใบเสร็จไทยส่วนใหญ่ใช้ พ.ศ.
@@ -143,5 +222,6 @@
     });
   }
 
-  return { endpoint: endpoint, isAvailable: isAvailable, read: read, extractFields: extractFields, textForAi: textForAi, pagesOf: pagesOf };
+  return { endpoint: endpoint, isAvailable: isAvailable, read: read, extractFields: extractFields, textForAi: textForAi, pagesOf: pagesOf,
+    grandTotals: grandTotals, receiptTotals: receiptTotals, keepReceiptPages: keepReceiptPages, keepReceiptSegments: keepReceiptSegments };
 });

@@ -144,6 +144,32 @@
       </div>
     </div>
 
+    <!-- แสดงเฉพาะเมื่อไฟล์เดียวมียอดรวมทั้งสิ้นหลายยอด (น่าจะมีใบเสร็จหลายใบ) — js/new-receipt.js askWhichReceipt() -->
+    <div class="section" id="multiReceiptSection" hidden>
+      <div class="card">
+        <h2>ไฟล์นี้มีใบเสร็จมากกว่าหนึ่งใบ</h2>
+        <p class="text-body" id="multiReceiptText"></p>
+        <div id="multiReceiptOptions" class="field" role="radiogroup" aria-label="เลือกใบเสร็จ"></div>
+        <div class="banner banner--error" id="multiReceiptWarning" style="display:none;"></div>
+        <div class="row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-secondary btn-md" id="multiReceiptCancel">ยกเลิก (แยกไฟล์แล้วอัปโหลดใหม่)</button>
+          <button type="button" class="btn btn-primary btn-md" id="multiReceiptSubmit">ตรวจใบที่เลือก</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- แสดงเมื่อโครงการมีใบเสร็จยอดและวันที่เดียวกันอยู่แล้ว — js/new-receipt.js askDuplicate() -->
+    <div class="section" id="duplicateSection" hidden>
+      <div class="card">
+        <h2>อาจเป็นใบเสร็จซ้ำ</h2>
+        <p class="text-body" id="duplicateText"></p>
+        <div class="row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-secondary btn-md" id="duplicateSkip">ไม่บันทึกใบนี้</button>
+          <button type="button" class="btn btn-primary btn-md" id="duplicateSave">บันทึกต่อ (ไม่ใช่ใบซ้ำ)</button>
+        </div>
+      </div>
+    </div>
+
     <!-- แสดงเฉพาะเมื่ออ่านวันที่ในใบเสร็จไม่ได้ (เช่น เขียนด้วยลายมือ) — js/new-receipt.js askManualDate() -->
     <div class="section" id="manualDateSection" hidden>
       <div class="card">

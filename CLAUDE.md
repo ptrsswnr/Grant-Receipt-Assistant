@@ -600,6 +600,30 @@ Both rule sets are **owner-scoped** locally (`request.auth.uid` must match the `
   - Original files on Google Drive are still unmasked; option: black out OCR boxes before upload.
   - Names without a title or label, and English names on non-card pages without Mr./Mrs., are not caught.
 
+## Several receipts in one file, duplicate warning, "view text sent to AI" — 2026-11-29 (engine 1.9.1, prompt 1.9.3)
+
+- **What happened:** the owner uploaded one PDF holding two tax invoices (฿5,575 and ฿5,080) as a revision of both computer-materials receipts. receipt002's replacement read ฿5,575, so it became a duplicate of receipt001. receipt001's appended file also brought in the other invoice's stamps.
+- **`OcrClient`:**
+  - `grandTotals(lines)` returns the distinct grand totals (not subtotal, VAT or discount).
+  - `receiptTotals(ocrResult)` returns `{ totals, pages }`.
+  - `keepReceiptPages(ocrResult, amount)` drops pages holding another receipt's total. A page with several totals goes through `keepReceiptSegments`.
+  - `keepReceiptSegments(lines, amount)` splits at receipt-heading lines. A segment with no total joins the next one; the split moves back to a "บริษัท/ร้าน/หจก" line up to 8 lines above the heading, without crossing the previous total.
+- **`new-receipt.js` splits automatically (owner's request: "จำแนกรายการให้เลย"):** `planReceiptParts(ocrNew, files)` turns one upload into one or more parts. Each part runs the same `processPart()` (the old steps 2–7: read, classify, budget, rule engine, LLM, duplicate check, save, Drive upload), and `showCheckResults` shows every receipt saved.
+  - **New upload, one file with 2+ grand totals:** one receipt per total. Each part keeps only that receipt's pages and segments (`keepReceiptPages`); other attached files go with every part, and the file is uploaded to Drive once per receipt. The summary-ledger amount is not applied when there are several parts.
+  - **Revision:** the old receipt is matched automatically, first by the old amount being among the totals, then by exactly one receipt whose OCR date equals the old date.
+  - **Otherwise** (no match, or several multi-receipt files): `#multiReceiptSection` asks the user, offering a total, "all together", or cancel.
+  - Receipts store `multiReceiptChoice` [{ fileName, totals, chosen, method: split / revision-amount / revision-date / user }], and `aiModeNote` says what happened.
+  - Checked against the real two-invoice text: a new upload splits into ฿5,575 + ฿5,080, the revision of 002 matches by amount, a changed amount matches by date, and no match asks the user. The split has not been run end-to-end, because that needs a Drive login.
+  - **Duplicate warning:** before saving, if another receipt in the project has the same `confirmedAmount` and the same (or a missing) date, an in-page card (`#duplicateSection`, `askDuplicate()`) asks "บันทึกต่อ" or "ไม่บันทึกใบนี้". It used to be `confirm()`, which the owner's test aborted with a misleading error: a browser can suppress dialogs, so `confirm()` may return false without ever showing.
+    - Skipping drops only that receipt; the other split receipts still go through. Step 3 lists what was saved and what was skipped as possible duplicates.
+    - A user-cancelled multi-receipt choice is shown without the "เช็ค Firestore Rules..." suffix (`err.userCancelled`).
+- **Engine 1.9.1:** `findUniversityTaxId` accepts 11–15-digit numbers within edit distance 2 (OCR dropped a digit: "099400209983").
+- **Prompt 1.9.3:**
+  - It says digits may be missing or extra.
+  - `guardProjectEvidence` turns a "match" whose quote is not a project-name line (`projectNameCandidates` finds nothing, e.g. "ที่อยู่ : มหาวิทยาลัยแม่ฟ้าหลวง") into **not_found**, not mismatch. It adds no issue for that case.
+- **`budget.html` "ดูข้อความที่ส่งให้ AI":** a `<details class="line-receipt__aitext">` on each receipt that has OCR text. It loads on open (capture `toggle` listener) through `ReceiptRecheck.storedOcr`, the same masked text re-check sends, and shows how many placeholders were masked. It is available to every user, not only on localhost.
+- **Data repaired:** receipt001's and receipt002's stored text was cut to their own invoice. receipt002's amount went back to ฿5,080, with `amountCorrections` and `multiReceiptChoice` (`appliedTo: "stored text"`). Both were re-checked and saved: **ผ่าน**, with rule engine and LLM agreeing on every item.
+
 ## Pre-approval not checked (rule set 2570.9), several documents in one file — 2026-11-29
 
 - **Committee pre-approval is no longer checked** (owner: "อันนี้ไม่ต้องตรวจ"). All 6 `committee-pre-approval` steps in `data.js` (honorarium, research assistant, both travel chains, service hire, equipment) are now `required: false`, with a note saying so. The rule set is **2570.9**.

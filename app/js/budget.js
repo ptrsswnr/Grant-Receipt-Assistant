@@ -133,6 +133,14 @@
         '<div class="rule-callout rule-callout--' + calloutKind + '"><p class="rule-callout__explain">' + esc(advice) + '</p></div>' +
         '</details>';
     }
+    // ข้อความ OCR ที่ปิดข้อมูลส่วนบุคคลแล้ว = สิ่งที่ส่งให้ AI (2026-11-29) — โหลดตอนกดเปิดเท่านั้น
+    if ((r.ocrRaw && r.ocrRaw.length) || r.importBatchId) {
+      html += '<details class="line-receipt__aitext" data-receipt-path="' + esc(rec.ref.path) + '">' +
+        '<summary>ดูข้อความที่ส่งให้ AI</summary>' +
+        '<p class="help-text">ข้อความที่อ่านด้วย OCR ในเครื่องแล้วปิดข้อมูลส่วนบุคคล — มีเท่านี้ที่ออกนอกเครื่องไปให้ AI (ไฟล์ต้นฉบับใน Google Drive ไม่ได้ถูกปิด)</p>' +
+        '<pre class="line-receipt__aitext-body">กำลังโหลด...</pre>' +
+        '</details>';
+    }
     return html + '</li>';
   }
 
@@ -246,6 +254,26 @@
     var b = e.target.closest('button[data-action="recheck-receipt"]');
     if (b) recheckPaths([b.dataset.receiptPath], b);
   });
+
+  // "ดูข้อความที่ส่งให้ AI": ใช้ ReceiptRecheck.storedOcr ตัวเดียวกับที่ตรวจใหม่ส่งให้ LLM (ปิดข้อมูลซ้ำทุกครั้ง)
+  // event "toggle" ไม่ bubble จึงฟังแบบ capture
+  currentBudget.addEventListener("toggle", async function (e) {
+    var box = e.target;
+    if (!box.classList || !box.classList.contains("line-receipt__aitext") || !box.open || box.dataset.loaded) return;
+    box.dataset.loaded = "1";
+    var body = box.querySelector(".line-receipt__aitext-body");
+    try {
+      var rec = allReceipts.filter(function (x) { return x.ref.path === box.dataset.receiptPath; })[0];
+      var names = {};
+      (window.RECEIPT_DATA.documentTypes || []).forEach(function (d) { names[d.id] = d.documentName; });
+      var ocr = await window.ReceiptRecheck.storedOcr(rec.ref, rec.data, names);
+      var tokens = (ocr.text.match(/\[(บุคคล-[A-Z]+|เลขประจำตัว 13 หลัก|เบอร์โทร|เลขบัญชี|อีเมล|ที่อยู่|ปิดไว้|วันที่บนสำเนาบัตร)\]/g) || []).length;
+      body.textContent = (ocr.text || "(ไม่มีข้อความ OCR)") + "\n\n— ปิดข้อมูลไว้ " + tokens + " จุด (pii-mask " + window.PiiMask.VERSION + ")";
+    } catch (err) {
+      body.textContent = "โหลดไม่สำเร็จ: " + err.message;
+      delete box.dataset.loaded;
+    }
+  }, true);
   if (DEV_TOOLS) document.getElementById("recheckAllButton").addEventListener("click", function (e) {
     var paths = allReceipts.map(function (rec) { return rec.ref.path; });
     if (!paths.length) { warn("โครงการนี้ยังไม่มีใบเสร็จ"); return; }

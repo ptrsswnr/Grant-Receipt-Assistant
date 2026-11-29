@@ -12,7 +12,7 @@
   else root.LlmVerdict = api;
 })(typeof self !== "undefined" ? self : this, function (root) {
   // เพิ่มเลขนี้ทุกครั้งที่แก้ข้อความ prompt — บันทึกไว้กับทุกผลตรวจ เพื่อย้อนดูว่าผลแต่ละใบมาจาก prompt เวอร์ชันไหน
-  var PROMPT_VERSION = "1.9.2";
+  var PROMPT_VERSION = "1.9.3";
 
   // เลขผู้เสียภาษีของมหาวิทยาลัย — ค่าเดียวกับ RuleEngine.UNIVERSITY_TAX_ID (ใส่ตรงนี้ด้วยเพื่อให้ prompt สร้างได้แม้ไม่มี rule engine)
   var UNIVERSITY_TAX_ID = "0994000209983";
@@ -225,7 +225,7 @@
       "ข้อ 7 เลขประจำตัวผู้เสียภาษีของผู้ซื้อ (buyer_tax_check):",
       "  - ใช้กับใบกำกับภาษีเต็มรูปแบบเท่านั้น (ใบเสร็จรับเงิน/ใบกำกับภาษีที่มีช่องชื่อและที่อยู่ลูกค้า) ใบเสร็จทั่วไป ใบกำกับภาษีอย่างย่อ ใบสำคัญรับเงิน หรือไม่มีใบกำกับภาษี → \"not_applicable\"",
       "  - ผู้ซื้อต้องเป็นมหาวิทยาลัยแม่ฟ้าหลวง เลขประจำตัวผู้เสียภาษี " + UNIVERSITY_TAX_ID + " (เลขนี้ไม่ถูกปิดในข้อความ OCR เลข 13 หลักอื่นถูกปิดเป็น [เลขประจำตัว 13 หลัก])",
-      "  - วิธีตรวจ: ค้นตัวเลข " + UNIVERSITY_TAX_ID + " ในข้อความ OCR ทุกบรรทัดของใบกำกับภาษี มักอยู่ในส่วนลูกค้า ใกล้คำว่า รหัสลูกค้า / Customer / TAX ID (OCR อาจอ่าน TAX ID เป็น TAX TD และตัวเลขอาจเพี้ยน 1–2 หลัก)",
+      "  - วิธีตรวจ: ค้นตัวเลข " + UNIVERSITY_TAX_ID + " ในข้อความ OCR ทุกบรรทัดของใบกำกับภาษี มักอยู่ในส่วนลูกค้า ใกล้คำว่า รหัสลูกค้า / Customer / TAX ID (OCR อาจอ่าน TAX ID เป็น TAX TD และตัวเลขอาจเพี้ยน หาย หรือเกินมา 1–2 หลัก เช่น 099400209983 นับว่าเป็นเลขนี้)",
       "  - เลขผู้เสียภาษีของผู้ขาย (ร้านค้า/บริษัท) เป็นเลขอื่นเสมอ ไม่เกี่ยวกับข้อนี้ — ห้ามใช้เลขของผู้ขายเป็น quote และห้ามสรุปว่าไม่พบเพราะเห็นเลขของผู้ขาย",
       "  - quote = บรรทัด OCR ที่มีเลข " + UNIVERSITY_TAX_ID + " (คัดลอกมาตรงๆ) พบ → \"match\"; ค้นครบทุกบรรทัดแล้วไม่มีเลขนี้เลย (ไม่มีเลขผู้ซื้อ หรือเลขผู้ซื้อเป็นเลขอื่น/[เลขประจำตัว 13 หลัก]) → \"not_found\"",
       "ตัดสิน: verdict = \"pass\" ก็ต่อเมื่อ ข้อ 1 เป็น within หรือ averaged, ข้อ 2 เป็น within หรือ not_applicable, ข้อ 3 และข้อ 4 เป็น complete, ข้อ 5 ไม่ใช่ mismatch, ข้อ 6 ไม่ใช่ outside และข้อ 7 ไม่ใช่ not_found",
@@ -420,7 +420,13 @@
     if (!check || check.result !== "match" || !check.quote || !projectName) return { check: check, rejected: null };
     var RE = ruleEngine();
     if (!RE || !RE.projectNameMatches) return { check: check, rejected: null };
-    var named = String(check.quote).replace(/\(OCR ไม่มั่นใจ[^)]*\)/g, "").split(/\sโดย(\s|$)/)[0];
+    var clean = String(check.quote).replace(/\(OCR ไม่มั่นใจ[^)]*\)/g, "");
+    // quote ไม่ใช่บรรทัดชื่อโครงการเลย (เช่น "ที่อยู่ : มหาวิทยาลัยแม่ฟ้าหลวง") → ไม่พบชื่อโครงการ ไม่ใช่ชื่อไม่ตรง
+    // (1.9.3, ใช้เกณฑ์บรรทัดชื่อโครงการเดียวกับ rule engine)
+    if (RE.projectNameCandidates && !RE.projectNameCandidates(clean).length) {
+      return { check: { quote: check.quote, result: "not_found" }, rejected: { quote: check.quote, result: "match" } };
+    }
+    var named = clean.split(/\sโดย(\s|$)/)[0];
     if (RE.projectNameMatches(named, projectName)) return { check: check, rejected: null };
     return { check: { quote: check.quote, result: "mismatch" }, rejected: { quote: check.quote, result: "match" } };
   }
@@ -496,7 +502,7 @@
       var buyerGuard = guardBuyerTaxEvidence(checks.buyer_tax_check);
       checks.buyer_tax_check = buyerGuard.check;
       var issues = Array.isArray(parsed.issues) ? parsed.issues.slice() : [];
-      if (projectGuard.rejected) {
+      if (projectGuard.rejected && checks.project_check.result === "mismatch") {
         issues.push({ type: "project_check", description: "ชื่อโครงการในเอกสาร (\"" + projectGuard.rejected.quote + "\") ไม่ตรงกับโครงการ \"" + extra.projectName +
           "\" กรุณาตรวจว่าอัปโหลดเข้าโครงการถูกต้อง หรือขอให้ผู้ขายแก้ชื่อผู้ซื้อเป็นชื่อโครงการ โดย ชื่อหัวหน้าโครงการ" });
       }

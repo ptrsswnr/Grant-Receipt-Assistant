@@ -558,3 +558,10 @@ test("buyer tax ID on a full tax invoice must be the university's (engine 1.9.0)
   assert.match(wrong.explanation, /0994000209983/);
   assert.equal(RuleEngine.findUniversityTaxId("0994000201111"), null); // ต่าง 3 หลักขึ้นไปไม่นับ
 });
+
+test("university tax ID with a digit dropped or added by OCR still matches (engine 1.9.1)", () => {
+  assert.ok(RuleEngine.findUniversityTaxId("เลขประจำตัวผู้เสียภาษี : 099400209983 (สำนักงานใหญ่"));
+  assert.ok(RuleEngine.findUniversityTaxId("Tax ID 09940002099831"));
+  assert.equal(RuleEngine.findUniversityTaxId("0105556012345"), null);
+  assert.equal(RuleEngine.findUniversityTaxId("โทร 0812345678"), null);
+});

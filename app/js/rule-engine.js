@@ -11,7 +11,7 @@
   else root.RuleEngine = api;
 })(typeof self !== "undefined" ? self : this, function () {
   // เพิ่มเลขนี้ทุกครั้งที่ตรรกะการตัดสินเปลี่ยน — บันทึกลงใบเสร็จทุกใบ เพื่อให้รู้ว่าผลแต่ละใบมาจากตรรกะชุดไหน
-  var ENGINE_VERSION = "1.9.0";
+  var ENGINE_VERSION = "1.9.1";
 
   var STATUS = { PASS: "ผ่าน", FIX: "ต้องแก้ไข", APPROVAL: "ต้องชี้แจง/ขออนุมัติ", REJECT: "ไม่เข้าเงื่อนไข" };
 
@@ -317,14 +317,26 @@
 
   // เลข 13 หลักในข้อความที่ตรงกับเลขผู้เสียภาษีของมหาวิทยาลัย — ยอมให้ OCR อ่านผิดได้ไม่เกิน 2 หลัก (ตำแหน่งตรงกัน)
   // คืน { quote, exact } ของตัวที่ใกล้ที่สุด หรือ null
+  // ระยะแก้ไข (เพิ่ม/ลบ/แทนตัวเลข) — OCR ทำหลักหายได้ (2026-11-29: "099400209983" มี 12 หลัก)
+  function editDistance(a, b) {
+    var prev = [];
+    for (var j = 0; j <= b.length; j++) prev[j] = j;
+    for (var i = 1; i <= a.length; i++) {
+      var cur = [i];
+      for (var k = 1; k <= b.length; k++) cur[k] = Math.min(prev[k] + 1, cur[k - 1] + 1, prev[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
   function findUniversityTaxId(text) {
-    var re = /(?<!\d)\d[ -]?\d{4}[ -]?\d{5}[ -]?\d{2}[ -]?\d(?!\d)/g;
+    // ตัวเลข 11–15 หลัก (เว้นวรรค/ขีดคั่นได้) ที่ห่างจากเลขของมหาวิทยาลัยไม่เกิน 2 (แทน/หาย/เกิน)
+    var re = /(?<!\d)\d(?:[ -]?\d){10,14}(?!\d)/g;
     var best = null;
     var m;
     while ((m = re.exec(String(text || "")))) {
       var digits = m[0].replace(/\D/g, "");
-      var diff = 0;
-      for (var i = 0; i < 13; i++) if (digits[i] !== UNIVERSITY_TAX_ID[i]) diff++;
+      var diff = editDistance(digits, UNIVERSITY_TAX_ID);
       if (diff <= 2 && (!best || diff < best.diff)) best = { quote: m[0], exact: diff === 0, diff: diff };
     }
     return best;
