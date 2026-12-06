@@ -57,3 +57,37 @@ test("one file holding several documents yields every type whose heading is near
   assert.deepEqual(DC.classifyDocuments("ร้านค้า ออกใบเสร็จรับเงินให้แล้ว", types), ["tax-invoice-full"]);
   assert.deepEqual(DC.classifyDocuments("ไม่มีอะไร", types), []);
 });
+
+// ─── ทนความผิดพลาดของ OCR (2026-12-06) — ที่มา: เคส L2 ใน research/batch/cases.synthetic ───
+test("skeleton tier: sara u/i that OCR dropped still matches", () => {
+  // "ได้รับพัสดุ" → "ได้รับพัสด" (สระ ุ หาย) — normalize ตัดเฉพาะวรรณยุกต์ จึงไม่พอ
+  assert.deepEqual(detectAttestations(["ได้รับพัสดตามใจศ่๑๑ี"]), ["inspection-stamp"]);
+  assert.equal(classifyDocument("สำเนาบตรประจำตวประชาชนผรับเงน", DOC_TYPES), "id-card-copy");
+});
+
+test("stamp read as a short garbled line still counts, a long sentence does not", () => {
+  // ตราจริงของเจ้าของโครงการ: OCR อ่าน "แล้ว" เป็น "มล้อ" (receipt002)
+  assert.deepEqual(detectAttestations(["ร้านค้า\nจ่ายมล้อ"]), ["paid-stamp"]);
+  assert.deepEqual(detectAttestations(["ข้าพเจ้าขอรับรองว่าได้จ่ายเงินไปจริงทุกประการ"]), [],
+    "ประโยคยาวที่มีคำว่าจ่ายไม่ใช่ตราประทับ");
+  assert.deepEqual(detectAttestations(["ค่าใช้จ่าย"]), [], "คำสั้นที่ไม่ใช่ตราก็ต้องไม่นับ");
+});
+
+test("form codes are never matched fuzzily — one wrong digit is a different document", () => {
+  const types = {
+    "travel-approval-vj3": { documentName: "แบบขออนุมัติเดินทางไปปฏิบัติงานวิจัย (วจ.3)", formCode: "วจ.3" },
+    "travel-report-vj4": { documentName: "แบบรายงานการเดินทางไปปฏิบัติงาน (วจ.4)", formCode: "วจ.4" },
+  };
+  assert.equal(classifyDocument("วจ.4 เลขที่ 1/2569", types), "travel-report-vj4");
+  assert.equal(classifyDocument("วจ.3 เลขที่ 1/2569", types), "travel-approval-vj3");
+  assert.equal(classifyDocument("วจ.7 เลขที่ 1/2569", types), null, "รหัสที่ไม่มีในระบบต้องไม่ถูกเดาเป็นรหัสใกล้เคียง");
+});
+
+test("an exact match always beats a fuzzy one, so vj1 and vj6 stay apart", () => {
+  const types = {
+    "voucher-vj1": { documentName: "ใบสำคัญรับเงิน (วจ.1)", formCode: "วจ.1" },
+    "honorarium-voucher-vj6": { documentName: "ใบสำคัญรับเงิน สำหรับบุคคลภายนอก (วจ.6)", formCode: "วจ.6" },
+  };
+  assert.equal(classifyDocument("ใบสำคัญรับเงิน สำหรับบุคคลภายนอก", types), "honorarium-voucher-vj6");
+  assert.equal(classifyDocument("ใบสำคัญรับเงิน (วจ.1)", types), "voucher-vj1");
+});
