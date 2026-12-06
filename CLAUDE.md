@@ -653,19 +653,11 @@ Both rule sets are **owner-scoped** locally (`request.auth.uid` must match the `
 - **receipt004 corrected by hand:** ฿200 and 2025-09-06, with old values in `amountCorrections`/`dateCorrections`. It was re-checked and saved. Both checkers now agree on within contract, within estimate, missing committee pre-approval and missing paid stamp.
 - **Known limit still open:** one PDF holding several documents gets one document type. receipt004 is classified as `id-card-copy` only, so the rule engine also reports the voucher (วจ.1/วจ.6) as missing; the LLM reads every page and does not.
 
-## Test mode for real documents (localhost only) — 2026-11-29
+## Test mode for real documents — added 2026-11-29, removed 2026-12-07
 
-- **Why:** the owner tests with real documents made out to their real project, not to the test project in the web app ("การทดลองที่1"). For these tests the owner asked to assume the project name on the documents is the web project, with the project head replaced by the made-up name "ผศ.ดร.วิจัย หวังวิเคราะห์". The exception is a receipt uploaded specifically to test a wrong project name.
-- **`app/js/test-mode.js` (UMD):** `applyToOcrResult(ocrResult, projectName)` rewrites only the buyer/project-name lines, i.e. the lines `RuleEngine.projectNameCandidates` picks.
-  - Each becomes "<label:> [โครงการ(วิจัย)] <web project> [โดย ผศ.ดร.วิจัย หวังวิเคราะห์]". Other lines are untouched.
-  - It runs on the raw OCR result, before masking and checking. The file contains no real names, because it replaces whole lines.
-- **`new-receipt.html`:** shows a "โหมดทดสอบ" checkbox (`#testModeCard`, ticked by default) only when `TestMode.isLocalHost()`. Untick it for the wrong-name test receipt. Receipts store `testSubstitution` { projectName, researcher, lines } (null when off), so they can be excluded from real research results. `budget.html` also loads the script.
-- **Stored data rewritten once (2026-11-29):** the same rewrite was applied to the stored OCR text of the owner's receipt003, receipt004 and import001's pages. Those docs and receipt001/002 (from import001) got `testSubstitution` with `appliedTo: "stored text"`. receipt004's original project line survives only in its earlier `llmVerdict.project_check.quote` and `ruleCheck` message.
-- **pii-mask 1.2.0 fixes, found while doing this:**
-  - Names titled "อ." are now masked; "อ.เมือง" is not a name, and address masking runs before name masking.
-  - A name must start with a consonant or a leading vowel: "พัฒนางานวิจัย" is no longer "นาง" + a name.
-  - A name must not be followed by "." or "[": masking twice no longer turns "ผศ.ดร.[บุคคล-A]" into "ผศ.[บุคคล-D].[บุคคล-A]" or "นางสาว[บุคคล-C]" into "นาง[...]...".
-  - A re-scan of all stored data with 1.2.0 found nothing left to mask.
+- **Removed at the owner's request (2026-12-07):** the checkbox on `new-receipt.html`, `app/js/test-mode.js` and its test are gone. Project names on uploaded documents are now always checked as read; there is no substitution of the project/researcher name any more.
+- **What it was:** on localhost only, it rewrote the buyer/project-name lines of the OCR text to the selected web project and a made-up head ("ผศ.ดร.วิจัย หวังวิเคราะห์") before masking, so the owner could test with real documents made out to their real project. Receipts it touched stored `testSubstitution`.
+- **Old data:** none left. The owner's project003 was emptied on 2026-12-06, so no live receipt carries `testSubstitution`. The `research/prompt-log.md` rounds that used it (P onward, 2026-11-29) still mention it.
 
 ## Buyer tax ID on full tax invoices — 2026-11-29 (engine 1.9.0, prompt 1.9.1)
 

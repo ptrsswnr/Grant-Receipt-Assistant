@@ -36,9 +36,6 @@ var SAMPLE_VENDORS = [
 (async function () {
   var VERDICT_MODE = (window.VERDICT_CONFIG && window.VERDICT_CONFIG.mode) || "llm";
   // ส่งรูปใบเสร็จให้ AI หรือไม่ (2026-11-29) — ค่าเริ่มต้นไม่ส่ง: ส่งเฉพาะข้อความ OCR ในเครื่องที่ปิดข้อมูลส่วนบุคคลแล้ว
-  // โหมดทดสอบด้วยเอกสารจริง — เฉพาะเมื่อเปิดหน้าเว็บบน localhost (js/test-mode.js)
-  var TEST_MODE_AVAILABLE = !!(window.TestMode && window.TestMode.isLocalHost());
-  if (TEST_MODE_AVAILABLE) document.getElementById("testModeCard").hidden = false;
   var SEND_IMAGES_TO_AI = !!(window.PRIVACY_CONFIG && window.PRIVACY_CONFIG.sendImagesToAi === true);
   var STATUS_CHIP_CLASS = { "ผ่าน": "chip-status--pass", "ต้องแก้ไข": "chip-status--fix", "ต้องชี้แจง/ขออนุมัติ": "chip-status--approval", "ไม่เข้าเงื่อนไข": "chip-status--reject" };
   var STATUS_CALLOUT_KIND = { "ผ่าน": "pass", "ต้องแก้ไข": "fix", "ต้องชี้แจง/ขออนุมัติ": "approval", "ไม่เข้าเงื่อนไข": "reject" };
@@ -508,9 +505,7 @@ var SAMPLE_VENDORS = [
   // PDF ส่งทั้งไฟล์ให้ OCR server ซึ่งอ่านครบทุกหน้า (ข้อความต่อกันตามลำดับหน้า) ไม่ใช่แค่หน้าแรก
   // ผล OCR ทุกไฟล์ถูกปิดข้อมูลส่วนบุคคลทันที (js/pii-mask.js, ป้ายชื่อชุดเดียวทั้งใบเสร็จ) — ข้อความดิบไม่ถูก
   // ส่งให้ AI และไม่ถูกบันทึกลง Firestore (ocrRaw เก็บข้อความที่ปิดแล้ว ตั้งแต่ 2026-11-29)
-  // testProjectName (โหมดทดสอบบน localhost): แทนบรรทัดชื่อผู้ซื้อ/ชื่อโครงการด้วยโครงการที่เลือกและชื่อหัวหน้าโครงการสมมติ
-  // ก่อนปิดข้อมูล — null = ใช้ข้อความ OCR ตามจริง
-  async function ocrAllFiles(files, maskSession, testProjectName) {
+  async function ocrAllFiles(files, maskSession) {
     var ocrAvailable = window.OcrClient && await window.OcrClient.isAvailable();
     var results = [];
     for (var i = 0; i < files.length; i++) {
@@ -520,7 +515,6 @@ var SAMPLE_VENDORS = [
       }
       try {
         var rawResult = await window.OcrClient.read(files[i]);
-        if (testProjectName) rawResult = window.TestMode.applyToOcrResult(rawResult, testProjectName);
         var ocrResult = window.PiiMask.maskOcrResult(rawResult, maskSession);
         results.push({ fileName: files[i].name, text: window.OcrClient.textForAi(ocrResult), lines: ocrResult.lines || [], ocrResult: ocrResult });
       } catch (err) {
@@ -595,8 +589,7 @@ var SAMPLE_VENDORS = [
 
       // 1) OCR ทุกไฟล์ที่แนบในเครื่อง (OpenThai 2.0, research/ocr/server.py) แล้วปิดข้อมูลส่วนบุคคลทันที
       aiProcessingText.textContent = "กำลังอ่านใบเสร็จและเอกสารแนบด้วย OCR...";
-      var testMode = TEST_MODE_AVAILABLE && document.getElementById("testModeCheckbox").checked;
-      var ocrNew = await ocrAllFiles(files, maskSession, testMode ? projectSelect.options[projectSelect.selectedIndex].textContent : null);
+      var ocrNew = await ocrAllFiles(files, maskSession);
 
       // 1b) ไฟล์เดียวมีใบเสร็จหลายใบ (ยอดรวมทั้งสิ้นต่างกัน) — แยกให้อัตโนมัติ (เจ้าของโครงการ 2026-11-29)
       //   (2026-11-29: PDF เดียวมีใบกำกับภาษี ฿5,575 และ ฿5,080 ฉบับแก้ไขของใบหนึ่งจึงอ่านยอดของอีกใบจนกลายเป็นใบซ้ำ)
@@ -784,8 +777,6 @@ var SAMPLE_VENDORS = [
         //   ตั้งแต่ 2026-11-29 เป็นข้อความที่ปิดข้อมูลส่วนบุคคลแล้ว (piiMaskVersion) ข้อความดิบไม่ออกจากเครื่อง
         ocrRaw: ocrByFile.map(function (f) { return { fileName: f.fileName, text: f.text, lines: f.lines }; }),
         piiMaskVersion: window.PiiMask.VERSION,
-        // โหมดทดสอบ (localhost): ชื่อโครงการ/หัวหน้าโครงการบนเอกสารถูกแทนด้วยค่าสมมติ — แยกใบเหล่านี้ออกจากผลวิจัยจริงได้
-        testSubstitution: testMode ? { projectName: projectSelect.options[projectSelect.selectedIndex].textContent, researcher: window.TestMode.FAKE_RESEARCHER, lines: ocrNew.reduce(function (n, f) { return n + ((f.ocrResult && f.ocrResult.testSubstitutionCount) || 0); }, 0) } : null,
         // ประเภทเอกสารที่เดาได้ของแต่ละไฟล์ (heuristic, ดู js/document-classifier.js) — null = เดาไม่ได้
         documentClassification: classification,
         // null = โครงการยังไม่มีประมาณการ หรือไม่มีรายการไหนตรงกับหมวดที่อ่านได้ (ดู ruleCheck.reasonCode แยกสองกรณี)
