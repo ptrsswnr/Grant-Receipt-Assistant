@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<title>แบบฟอร์มเปล่าสำหรับทดสอบระดับ 3</title>
+<title>แบบฟอร์มสำหรับทดสอบระดับ 3 (เขียนด้วยลายมือ)</title>
 <style>
   @import url("https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&display=swap");
   @page { size: A4; margin: 14mm 15mm; }
@@ -45,331 +45,388 @@
   .guide code { background: #f0f0f0; padding: 1px 4px; border-radius: 3px; font-size: 13px; }
   .warn { border-left: 4px solid #000; padding: 8px 12px; margin: 12px 0; background: #f7f7f7; }
   .hand { color: #b00; font-weight: 600; }
+  /* คำใบ้ว่าช่องนี้ต้องเขียนอะไร — ซ่อนในไฟล์ฉบับเปล่า */
+  .hint { color: #777; font-size: 12.5px; font-style: italic; }
+  .right .hint, td .hint { display: block; }
+  .hint::before { content: "\270E\00A0"; }
+  .hint-b { display: block; white-space: normal; margin-top: 2px; }
+  .pre { background: #fcfcfc; }
 </style>
 </head>
 <body>
 
-<!-- ══════════════ หน้าคำแนะนำ 1 ══════════════ -->
 <section class="sheet guide">
-  <h1>แบบฟอร์มเปล่าสำหรับทดสอบระดับ 3 (พิมพ์ → เขียนมือ → ถ่ายรูป)</h1>
-  <p>ชุดนี้ใช้ทดสอบว่าระบบอ่านและตัดสินเอกสาร <strong>ที่ผ่านกระดาษจริง</strong> ได้แค่ไหน ซึ่งเคสสังเคราะห์
-  (ระดับ 1–2) ทำแทนไม่ได้ เพราะไม่มีลายมือ ตราเอียง เงา รอยพับ และการบีบอัดจากกล้อง</p>
+  <h1>ชุดทดสอบระดับ 3 — เอกสารลายมือ</h1>
+  <p>ชุดนี้มีไว้วัดว่าระบบ OCR + LLM อ่าน<strong>ลายมือ</strong>ได้แค่ไหน เทียบกับข้อความพิมพ์ที่ทดสอบไปแล้ว
+  (ระดับ 1 และ 2 ใน <code>research/batch/cases.synthetic/</code>) ข้อมูลทุกตัวในชุดนี้เป็นข้อมูลสมมติ
+  <strong>ห้ามใช้เอกสารจริงของโครงการใด</strong> และผลที่ได้<strong>ห้ามรายงานเป็นความแม่นยำของระบบ</strong>
+  เพราะเป็นชุดที่เราออกแบบเองทั้งหมด</p>
 
-  <div class="warn">
-    <strong>ข้อมูลทั้งหมดในชุดนี้เป็นข้อมูลสมมติ</strong> ชื่อคน ร้านค้า และโครงการไม่มีอยู่จริง
-    เลขผู้เสียภาษี <code>0994000209983</code> เป็นเลขสาธารณะของมหาวิทยาลัยซึ่งระเบียบบังคับให้ตรวจ จึงใช้ของจริง<br>
-    <strong>อย่าใช้เอกสารของโครงการจริง</strong> กับชุดทดสอบนี้ และอย่าถ่ายบัตรประชาชนใบจริงลงไป
-  </div>
-
-  <h2>ทำอย่างไร</h2>
-  <ol>
-    <li><strong>พิมพ์</strong> ไฟล์นี้ลงกระดาษ A4 ขาวดำ (หน้าที่ 1–2 เป็นคำแนะนำ ไม่ต้องพิมพ์ก็ได้)</li>
-    <li><strong>เขียนด้วยลายมือ</strong> ลงบนเส้นประ ตามตารางในหน้าถัดไป — เขียนแบบปกติ ไม่ต้องบรรจง
-      เพราะอยากรู้ว่า OCR อ่านลายมือจริงได้แค่ไหน</li>
-    <li><strong>ประทับตรา</strong> ในกรอบเส้นประ ถ้าไม่มีตรายาง ให้<span class="hand">เขียนด้วยมือ</span>ก็ได้
-      แต่ต้องเขียนข้อความให้ตรงตามตาราง</li>
-    <li><strong>ถ่ายรูป</strong> ด้วยมือถือ ตั้งชื่อไฟล์ตามตาราง แล้ววางไฟล์ลงในโฟลเดอร์ของเคสนั้น</li>
-  </ol>
-
-  <h2>ถ่ายรูปอย่างไรให้ได้ข้อมูลที่ใช้ได้</h2>
-  <p>อย่าจัดแสงให้สมบูรณ์แบบ เพราะของจริงไม่เป็นแบบนั้น แต่ก็อย่าถ่ายจนอ่านไม่ออกเลย เกณฑ์คือ
-  <strong>คนอ่านออก</strong> ถ่ายแบบธรรมดาบนโต๊ะทำงาน มีเงามือบ้าง เอียงบ้าง ได้เลย</p>
-  <p>ถ้าถ่ายได้หลายแบบจะยิ่งดี เพราะเอาไว้เทียบกันได้ว่าคุณภาพรูปมีผลแค่ไหน เช่นใบเดียวกันถ่าย 3 แบบ:
-  ตรงและสว่าง / เอียงมีเงา / ถ่ายในที่แสงน้อย แล้วตั้งชื่อ <code>-a</code> <code>-b</code> <code>-c</code> ต่อท้าย</p>
-
-  <h2>ข้อมูลโครงการ (ใช้กับทุกเคส)</h2>
+  <h2>ทำแค่ 5 แผ่น ที่เหลือพิมพ์มาให้แล้ว</h2>
+  <p>เอกสารที่ของจริง<strong>ออกจากเครื่องพิมพ์อยู่แล้ว</strong> (ใบกำกับภาษีจากร้านค้า, บันทึกข้อความที่พิมพ์จาก Word)
+  ไม่มีประโยชน์ที่จะเอามาเขียนมือ จึงตัดออก หรือพิมพ์ไว้ให้ครบแล้ว</p>
   <table>
-    <tr><th style="width:38%">ชื่อโครงการ</th><td>โครงการทดสอบระบบตรวจเอกสาร</td></tr>
+    <tr><th style="width:36%">เอกสาร</th><th style="width:18%">ต้องทำอะไร</th><th>หมายเหตุ</th></tr>
+    <tr><td>วจ.6 ใบสำคัญรับเงิน (ใบที่ 1)</td><td><strong>เขียนมือ</strong></td><td>ของจริงเขียนมือทุกใบ</td></tr>
+    <tr><td>วจ.6 ใบสำคัญรับเงิน (ใบที่ 2)</td><td><strong>เขียนมือ</strong></td><td>คนละคนกับใบที่ 1</td></tr>
+    <tr><td>สำเนาบัตรประจำตัวผู้รับเงิน</td><td><strong>เขียนมือ</strong></td><td>ใช้แทนการถ่ายสำเนาบัตรจริง</td></tr>
+    <tr><td>ใบขออนุญาตไปราชการ/ใบลา</td><td><strong>เขียนมือ</strong></td><td>ของจริงกรอกมือลงฟอร์มที่พิมพ์ไว้</td></tr>
+    <tr><td>วจ.2 ใบรับรองแทนใบเสร็จรับเงิน</td><td><strong>เขียนมือ</strong></td><td>ของจริงเขียนมือเสมอ</td></tr>
+    <tr><td>วจ.3 ขออนุมัติเดินทาง</td><td>แค่พิมพ์</td><td>พิมพ์ข้อความครบแล้ว ไม่ต้องเขียน</td></tr>
+    <tr><td>วจ.4 รายงานผลการเดินทาง</td><td>แค่พิมพ์</td><td>พิมพ์ข้อความครบแล้ว ไม่ต้องเขียน</td></tr>
+  </table>
+  <p><strong>ตัดออกไปแล้ว:</strong> เคสค่าวัสดุ (L3-01) เพราะเอกสารหลักคือใบกำกับภาษีที่ร้านค้าพิมพ์ออกมาจากเครื่อง
+  ไม่ใช่ลายมือ จึงไม่ได้วัดอะไรเพิ่ม</p>
+
+  <h2>ไฟล์นี้มี 2 ฉบับ</h2>
+  <table>
+    <tr><th style="width:34%">ไฟล์</th><th>ใช้ยังไง</th></tr>
+    <tr><td><code>level3-forms-guide.pdf</code></td>
+        <td>มีคำใบ้สีเทา ✎ บอกว่าช่องไหนเขียนอะไร <strong>เปิดดูบนจอ</strong> ไม่ต้องพิมพ์</td></tr>
+    <tr><td><code>level3-forms-blank.pdf</code></td>
+        <td>ฟอร์มเปล่า <strong>พิมพ์ใบนี้แล้วเขียน</strong></td></tr>
+  </table>
+  <div class="warn">ทำไมต้องแยก 2 ไฟล์: ถ้าพิมพ์คำใบ้ลงบนฟอร์มที่เอาไปเขียนจริง OCR จะอ่านได้ทั้งตัวพิมพ์และลายมือ
+  แล้วทุกค่าจะปรากฏสองครั้ง ระบบจะผ่านฉลุยเพราะอ่านตัวพิมพ์ ไม่ได้อ่านลายมือเลย — เท่ากับไม่ได้วัดอะไร
+  โดยเฉพาะคำว่า “จ่ายแล้ว” ถ้าพิมพ์ไว้ ระบบจะเจอตราประทับทั้งที่ยังไม่ได้ประทับ</div>
+
+</section>
+
+<section class="sheet guide">
+  <h1>วิธีเขียนและถ่ายรูป</h1>
+  <h2>เขียนยังไง</h2>
+  <ul>
+    <li>ปากกาน้ำเงินหรือดำ ไม่ต้องสวย — อยากได้ลายมือปกติของคุณ</li>
+    <li>เขียนให้<strong>อยู่ในเส้นประ</strong> อย่าล้นออกนอกช่อง</li>
+    <li>ตัวเลขเงินเขียนทศนิยม 2 ตำแหน่งเสมอ เช่น <span class="hand">100.00</span></li>
+    <li>ถ้ามีตรายางจริงใช้ตรายางได้เลย ไม่มีก็เขียนมือลงในกรอบเส้นประ</li>
+  </ul>
+
+  <h2>ถ่ายรูปยังไง</h2>
+  <ul>
+    <li>วางบนโต๊ะสีเรียบ แสงสม่ำเสมอ ไม่มีเงามือหรือเงาตัวเองทับ</li>
+    <li>ถ่ายตรงๆ จากด้านบน ให้ขอบกระดาษทั้ง 4 ด้านอยู่ในภาพ</li>
+    <li>ความละเอียดอย่างน้อย 1600px ด้านสั้น ไฟล์ <code>.jpg</code></li>
+    <li>ถ่าย 1 แผ่นต่อ 1 ไฟล์ อย่าถ่ายสองแผ่นในภาพเดียว</li>
+  </ul>
+
+  <h2>ตั้งชื่อไฟล์แล้วเอาไปรัน</h2>
+  <table>
+    <tr><th style="width:16%">เคส</th><th style="width:44%">ไฟล์</th><th>มาจากแผ่น</th></tr>
+    <tr><td rowspan="3">L3-02</td><td><code>01-vj6-person1.jpg</code></td><td>วจ.6 ใบที่ 1</td></tr>
+    <tr><td><code>02-vj6-person2.jpg</code></td><td>วจ.6 ใบที่ 2</td></tr>
+    <tr><td><code>03-id-stand-in.jpg</code></td><td>สำเนาบัตรประจำตัวผู้รับเงิน</td></tr>
+    <tr><td rowspan="4">L3-03</td><td><code>01-vj3.jpg</code></td><td>วจ.3 (พิมพ์ไว้แล้ว)</td></tr>
+    <tr><td><code>02-leave-form.jpg</code></td><td>ใบขออนุญาตไปราชการ</td></tr>
+    <tr><td><code>03-vj4.jpg</code></td><td>วจ.4 (พิมพ์ไว้แล้ว)</td></tr>
+    <tr><td><code>04-vj2.jpg</code></td><td>วจ.2</td></tr>
+  </table>
+  <p>วางไฟล์ไว้ใน <code>research/batch/cases.level3/L3-02/</code> และ <code>.../L3-03/</code> (มี <code>meta.json</code> รออยู่แล้ว)
+  เปิดเซิร์ฟเวอร์ OCR ด้วย <code>research/ocr/.venv/Scripts/python research/ocr/server.py</code> แล้วรัน<br>
+  <code>node research/batch/run-bundle.js research/batch/cases.level3 --verdict-mode rule</code><br>
+  โหมด <code>rule</code> ไม่ต้องใช้คีย์ AI เลย ถ้าจะวัดฝั่ง LLM ด้วยค่อยเปลี่ยนเป็น <code>--verdict-mode llm</code></p>
+</section>
+
+<section class="sheet guide">
+  <h1>ข้อมูลสมมติทั้งหมดที่ใช้ในชุดนี้</h1>
+  <p>ทุกคนในหน้านี้<strong>ไม่มีอยู่จริง</strong> ชื่อ ที่อยู่ และจังหวัดแต่งขึ้นทั้งหมด
+  (ไม่มีจังหวัดสมมุติบุรีหรือทดสอบธานีในประเทศไทย) เลข 13 หลักทั้งสองชุด<strong>จงใจให้ผิดหลักตรวจสอบ</strong>
+  ของเลขประจำตัวประชาชนไทย จึงไม่มีทางตรงกับเลขของใคร แต่ยังมีครบ 13 หลักให้ระบบทดสอบการปิดบังข้อมูลได้</p>
+  <div class="warn" style="font-size:13px">วันเกิดและวันหมดอายุใช้วันที่ที่มีจริงในปฏิทิน ไม่ใช่วันที่เป็นไปไม่ได้
+  เพราะ <code>app/js/pii-mask.js</code> ต้องจับรูปแบบวันที่ให้ได้ถึงจะปิดบังให้ ถ้าใส่วันที่ที่เป็นไปไม่ได้
+  มันจะจับไม่ติด แล้วเราจะเข้าใจผิดว่าการปิดบังทำงานทั้งที่จริงๆ ข้อมูลหลุด</div>
+
+  <h2>โครงการ</h2>
+  <table>
+    <tr><th style="width:26%">ชื่อโครงการ</th><td>โครงการทดสอบระบบตรวจเอกสาร</td></tr>
     <tr><th>หัวหน้าโครงการ</th><td>ผศ.ดร.วิจัย หวังวิเคราะห์</td></tr>
-    <tr><th>ชื่อผู้ซื้อที่ต้องเขียนบนใบเสร็จ</th><td>โครงการทดสอบระบบตรวจเอกสาร โดย ผศ.ดร.วิจัย หวังวิเคราะห์</td></tr>
-    <tr><th>เลขผู้เสียภาษีผู้ซื้อ</th><td>0994000209983</td></tr>
-    <tr><th>ระยะเวลาสัญญา</th><td>1 ต.ค. 2568 – 30 ก.ย. 2569</td></tr>
+    <tr><th>หน่วยงาน</th><td>สำนักวิชาทดลอง มหาวิทยาลัยแม่ฟ้าหลวง</td></tr>
+    <tr><th>ระยะเวลาสัญญา</th><td>1 ตุลาคม 2568 – 30 กันยายน 2569</td></tr>
   </table>
-  <p>ในแอป ให้สร้างโครงการชื่อนี้ กรอกระยะเวลาสัญญาตามนี้ แล้วนำเข้าประมาณการที่มี 3 รายการตามตารางหน้าถัดไป</p>
-  <h2>เอารูปไปรันอย่างไร</h2>
-  <ol>
-    <li>เปิดเซิร์ฟเวอร์ OCR: <code>research/ocr/.venv/Scripts/python research/ocr/server.py</code></li>
-    <li>วางไฟล์รูปลงใน <code>research/batch/cases.level3/L3-01/</code> (และ L3-02, L3-03) ตามชื่อไฟล์ข้างบน</li>
-    <li>รัน <code>node research/batch/run-batch.js research/batch/cases.level3 --verdict-mode rule</code></li>
-  </ol>
-  <p>ถ้าถ่ายหลายแบบ (<code>-a</code>/<code>-b</code>/<code>-c</code>) ให้ทำสำเนาโฟลเดอร์เคสเป็น
-  <code>L3-01a</code> <code>L3-01b</code> แล้วแก้ชื่อไฟล์ใน <code>meta.json</code> ให้ตรง</p>
+
+  <h2>คนที่ต้องกรอกข้อมูลครบ (ใช้ในแผ่น วจ.6 ทั้งสองใบ และแผ่นสำเนาบัตร)</h2>
+  <table>
+    <tr><th style="width:24%">ช่อง</th><th style="width:38%">อาสาสมัครคนที่ 1</th><th style="width:38%">อาสาสมัครคนที่ 2</th></tr>
+    <tr><th>ชื่อ-สกุล</th><td>นายสมมุติ อาสาจิต</td><td>นางเสมือน ใจดีมาก</td></tr>
+    <tr><th>อายุ</th><td>34 ปี</td><td>41 ปี</td></tr>
+    <tr><th>วันเกิด</th><td>7 มีนาคม 2535</td><td>22 พฤศจิกายน 2528</td></tr>
+    <tr><th>เลขประจำตัวประชาชน</th><td>1 8899 00011 22 3</td><td>3 7700 55566 77 8</td></tr>
+    <tr><th>บ้านเลขที่</th><td>99/1 หมู่บ้านสมมุติ</td><td>123/4 หมู่บ้านไม่มีจริง</td></tr>
+    <tr><th>ตำบล / อำเภอ</th><td>ทดลองใจ / ลองดู</td><td>เพ้อฝัน / นึกเอา</td></tr>
+    <tr><th>จังหวัด</th><td>สมมุติบุรี 99001</td><td>ทดสอบธานี 99002</td></tr>
+    <tr><th>วันบัตรหมดอายุ</th><td>7 มีนาคม 2573</td><td>22 พฤศจิกายน 2571</td></tr>
+    <tr><th>ได้รับเงิน</th><td>100.00 บาท</td><td>100.00 บาท</td></tr>
+  </table>
+
 </section>
 
-<!-- ══════════════ หน้าคำแนะนำ 2 ══════════════ -->
 <section class="sheet guide">
-  <h1>ข้อมูลที่ต้องเขียนลงแต่ละฟอร์ม</h1>
-  <p>ตัวเลขและวันที่ต้องตรงตามนี้ ไม่งั้นผลที่ระบบตัดสินจะเทียบกับ “คำตอบที่ถูก” ไม่ได้</p>
-
-  <h2>ประมาณการที่ต้องนำเข้าในแอป</h2>
+  <h1>ข้อมูลสมมติ (ต่อ)</h1>
+  <h2>ชื่อที่ใช้ในช่องลงนาม</h2>
   <table>
-    <tr><th>รายการ</th><th>หมวด</th><th>ตัวคูณ</th><th>รวม</th></tr>
-    <tr><td>ค่าวัสดุสำนักงาน</td><td>หมวดค่าวัสดุ</td><td>—</td><td>10,000</td></tr>
-    <tr><td>ค่าตอบแทนอาสาสมัคร/ผู้ให้ข้อมูล</td><td>หมวดค่าตอบแทน</td><td>100 บาท x 20 คน</td><td>2,000</td></tr>
-    <tr><td>ค่าเบี้ยเลี้ยงเดินทาง</td><td>หมวดค่าใช้สอย</td><td>350 บาท x 9 วัน</td><td>3,150</td></tr>
+    <tr><th style="width:38%">บทบาท</th><th style="width:34%">ชื่อ</th><th>อยู่ในแผ่น</th></tr>
+    <tr><td>หัวหน้าโครงการ / ผู้จ่ายเงิน / ผู้ขออนุมัติ / ผู้ลา / ผู้รายงาน / ผู้ขอรับรอง</td>
+        <td>ผศ.ดร.วิจัย หวังวิเคราะห์</td><td>วจ.6 ทั้งสองใบ, ใบลา, วจ.2, วจ.3, วจ.4</td></tr>
+    <tr><td>ผู้ร่วมเดินทาง</td><td>นายร่วมทาง เดินไกล</td><td>วจ.3, วจ.4 (พิมพ์ไว้แล้ว)</td></tr>
+    <tr><td>ผู้อนุมัติ (ประธานคณะกรรมการฯ)</td><td>รศ.ดร.อนุมัติ ชอบพิจารณา</td><td>วจ.3 (พิมพ์ไว้แล้ว)</td></tr>
+    <tr><td>ผู้บังคับบัญชา (หัวหน้าสำนักวิชา)</td><td>ผศ.ดร.บังคับ บัญชาการ</td><td>ใบลา</td></tr>
   </table>
 
-  <h2>L3-01 — ค่าวัสดุสำนักงาน ฿3,210.00 · ผลที่ถูกคือ “ผ่าน”</h2>
+  <h2>สองเคสที่จะได้</h2>
   <table>
-    <tr><th style="width:30%">หน้า</th><th>เขียนอะไร</th><th style="width:26%">ชื่อไฟล์รูป</th></tr>
-    <tr><td>ใบเสร็จรับเงิน/ใบกำกับภาษีเต็มรูปแบบ</td>
-        <td>ผู้ซื้อ + เลขผู้เสียภาษีผู้ซื้อ (ตามหน้าก่อน) · วันที่ <strong>12/5/2569</strong> ·
-            รายการ “กระดาษ A4 และเครื่องเขียน” จำนวนเงิน <strong>3,210.00</strong> ทั้งสองช่อง ·
-            ประทับตรา <span class="hand">จ่ายแล้ว</span> และ <span class="hand">ตรวจรับพัสดุ</span></td>
-        <td><code>01-receipt.jpg</code></td></tr>
-    <tr><td>รูปถ่ายพัสดุ ณ เวลาที่ตรวจรับ</td>
-        <td>ติดรูปของที่ซื้อ (ถ่ายปากกา/กระดาษบนโต๊ะก็ได้) ลงในกรอบ แล้วถ่ายทั้งหน้า</td>
-        <td><code>02-inspection-photo.jpg</code></td></tr>
+    <tr><th style="width:12%">เคส</th><th style="width:30%">รายการ</th><th style="width:14%">ยอด</th><th style="width:18%">วันที่</th><th>ผลที่ควรได้</th></tr>
+    <tr><td>L3-02</td><td>ค่าตอบแทนอาสาสมัคร/ผู้ให้ข้อมูล</td><td>200.00</td><td>14 พ.ค. 2569</td><td>ผ่าน</td></tr>
+    <tr><td>L3-03</td><td>ค่าเบี้ยเลี้ยงเดินทาง</td><td>1,050.00</td><td>5 มิ.ย. 2569</td><td>ผ่าน</td></tr>
   </table>
+  <p>ถ้ารันแล้วไม่ได้ “ผ่าน” แปลว่าระบบอ่านลายมือพลาด ไม่ใช่เอกสารผิด — นั่นคือสิ่งที่เราอยากวัด
+  ดูคอลัมน์ <code>ocrErrors</code> และไฟล์ <code>-documents.csv</code> ว่าพลาดตรงไหน</p>
 
-  <h2>L3-02 — ค่าตอบแทนอาสาสมัคร ฿200.00 · ผลที่ถูกคือ “ผ่าน”</h2>
-  <p>เคสนี้จำลองปัญหาที่เคยเจอจริงกับ receipt004: ใบละ ฿100.00 สองใบ รวม ฿200.00 ซึ่ง OCR เคยอ่านเป็น ฿10,000</p>
+  <h2>ข้อความในกรอบตราประทับ</h2>
   <table>
-    <tr><th style="width:30%">หน้า</th><th>เขียนอะไร</th><th style="width:26%">ชื่อไฟล์รูป</th></tr>
-    <tr><td>ใบสำคัญรับเงิน สำหรับบุคคลภายนอก (วจ.6) ใบที่ 1</td>
-        <td>ผู้รับเงิน “นายสมมติ หนึ่ง” · วันที่ <strong>14/5/2569</strong> ·
-            “ค่าตอบแทนผู้ให้ข้อมูล” <strong>100.00</strong> · ตัวอักษร “หนึ่งร้อยบาทถ้วน” ·
-            ประทับตรา <span class="hand">จ่ายแล้ว</span></td>
-        <td><code>01-vj6-person1.jpg</code></td></tr>
-    <tr><td>ใบสำคัญรับเงิน สำหรับบุคคลภายนอก (วจ.6) ใบที่ 2</td>
-        <td>เหมือนใบที่ 1 เปลี่ยนผู้รับเป็น “นางสมมติ สอง”</td>
-        <td><code>02-vj6-person2.jpg</code></td></tr>
-    <tr><td>แผ่นแทนสำเนาบัตรประชาชน</td>
-        <td>เขียนชื่อผู้รับเงินทั้งสองคนลงในช่อง <strong>อย่าถ่ายบัตรจริง</strong></td>
-        <td><code>03-id-stand-in.jpg</code></td></tr>
+    <tr><th style="width:30%">เขียนว่า</th><th>อยู่ในแผ่น</th></tr>
+    <tr><td><span class="hand">จ่ายแล้ว</span></td><td>วจ.6 ทั้งสองใบ และ วจ.2</td></tr>
   </table>
-
-  <h2>L3-03 — ค่าเบี้ยเลี้ยงเดินทาง ฿1,050.00 · ผลที่ถูกคือ “ผ่าน”</h2>
-  <table>
-    <tr><th style="width:30%">หน้า</th><th>เขียนอะไร</th><th style="width:26%">ชื่อไฟล์รูป</th></tr>
-    <tr><td>แบบขออนุมัติเดินทาง (วจ.3)</td>
-        <td>ชื่อโครงการ · เดินทาง <strong>2–4 มิ.ย. 2569</strong> ไปเชียงใหม่ · เบี้ยเลี้ยง 350 x 3 = 1,050.00</td>
-        <td><code>01-vj3.jpg</code></td></tr>
-    <tr><td>แบบใบลา/ขอหยุดงาน</td><td>ชื่อผู้ลา วันที่ลา 2–4 มิ.ย. 2569</td><td><code>02-leave-form.jpg</code></td></tr>
-    <tr><td>แบบรายงานการเดินทาง (วจ.4)</td><td>ชื่อโครงการ · วันที่รายงาน <strong>5/6/2569</strong> · สรุปสั้นๆ</td>
-        <td><code>03-vj4.jpg</code></td></tr>
-    <tr><td>ใบรับรองการจ่ายเงิน (วจ.2)</td>
-        <td>วันที่ <strong>2/6/2569</strong> · “ค่าเบี้ยเลี้ยงเดินทาง” <strong>1,050.00</strong> ·
-            ประทับตรา <span class="hand">จ่ายแล้ว</span></td>
-        <td><code>04-vj2.jpg</code></td></tr>
-  </table>
-
 </section>
 
-<!-- ══════════════ L3-01 หน้า 1: ใบเสร็จ ══════════════ -->
 <section class="sheet">
-  <div class="letterhead">
-    <div class="name">ร้านเครื่องเขียนสมมติ จำกัด</div>
-    <div class="meta">99/9 ถนนตัวอย่าง ตำบลทดสอบ อำเภอเมือง จังหวัดเชียงราย 57000<br>
-      เลขประจำตัวผู้เสียภาษี (ผู้ขาย) 0105500000001 &nbsp;·&nbsp; โทร 0-5300-0000</div>
-  </div>
-  <div class="formtitle">ใบเสร็จรับเงิน/ใบกำกับภาษีเต็มรูปแบบ</div>
-  <div class="formsub">เล่มที่ 1 &nbsp; เลขที่ <span class="w w-xs"></span></div>
+  <div class="formcode">วจ.6</div>
+  <div class="formtitle">ใบสำคัญรับเงิน</div>
+  <div class="formsub">สำหรับผู้รับเงินที่ไม่สามารถออกใบเสร็จรับเงินได้</div>
 
-  <div class="row">ผู้ซื้อ <span class="w w-xl"></span></div>
-  <div class="row"><span class="w w-xl"></span></div>
-  <div class="row">เลขประจำตัวผู้เสียภาษี <span class="w w-m"></span>
-    &nbsp;&nbsp; วันที่ <span class="w w-s"></span></div>
+  <div class="row right">เขียนที่ <span class="w w-m"></span><span class="hint">มหาวิทยาลัยแม่ฟ้าหลวง</span></div>
+  <div class="row right">วันที่ <span class="w w-s"></span><span class="hint">14 พ.ค. 2569</span></div>
+
+  <div class="row">ข้าพเจ้า <span class="w w-l"></span><span class="hint">นายสมมุติ อาสาจิต</span>
+    อายุ <span class="w w-xs"></span> ปี<span class="hint">34</span></div>
+  <div class="row">อยู่บ้านเลขที่ <span class="w w-m"></span><span class="hint">99/1 หมู่บ้านสมมุติ</span>
+    ตำบล <span class="w w-s"></span><span class="hint">ทดลองใจ</span></div>
+  <div class="row">อำเภอ <span class="w w-s"></span><span class="hint">ลองดู</span>
+    จังหวัด <span class="w w-m"></span><span class="hint">สมมุติบุรี</span></div>
+
+  <div class="row">ได้รับเงินจาก <span class="w w-xl"></span>
+    <span class="hint hint-b">เขียน: โครงการทดสอบระบบตรวจเอกสาร โดย ผศ.ดร.วิจัย หวังวิเคราะห์</span></div>
+  <div class="row">ดังรายการต่อไปนี้</div>
 
   <table class="grid">
-    <tr><th style="width:12%">ลำดับ</th><th>รายการ</th><th style="width:16%">จำนวน</th><th style="width:22%">จำนวนเงิน</th></tr>
-    <tr><td class="h center">1</td><td class="h"></td><td class="h"></td><td class="h"></td></tr>
-    <tr><td class="h center">2</td><td class="h"></td><td class="h"></td><td class="h"></td></tr>
-    <tr><td class="h center">3</td><td class="h"></td><td class="h"></td><td class="h"></td></tr>
-    <tr><td colspan="3" class="right">รวมมูลค่าสินค้า</td><td class="h"></td></tr>
-    <tr><td colspan="3" class="right">รวมเงินทั้งสิ้น</td><td class="h"></td></tr>
+    <tr><th style="width:62%">รายการ</th><th style="width:38%">จำนวนเงิน (บาท)</th></tr>
+    <tr><td class="h"><span class="hint hint-b">เขียน: ค่าตอบแทนผู้ให้ข้อมูล จำนวน 1 คน</span></td><td class="h right"><span class="hint">100.00</span></td></tr>
+    <tr><td class="h right"><strong>รวมเงินทั้งสิ้น</strong></td><td class="h right"><span class="hint">100.00</span></td></tr>
   </table>
-  <div class="row">จำนวนเงินเป็นตัวอักษร <span class="w w-l"></span></div>
+
+  <div class="row">จำนวนเงิน (ตัวอักษร) <span class="w w-l"></span><span class="hint">หนึ่งร้อยบาทถ้วน</span></div>
 
   <div class="row" style="margin-top:22px">
-    <span class="stampbox">(พื้นที่ประทับตราที่ 1)</span>
-    &nbsp;&nbsp;
-    <span class="stampbox">(พื้นที่ประทับตราที่ 2)</span>
+    <div class="stampbox">กรอบตราประทับ<span class="hint hint-b">เขียนในกรอบ: จ่ายแล้ว</span></div>
   </div>
 
   <div class="sign">
-    <div><span class="w w-m"></span><br>ผู้รับเงิน</div>
+    <div>ลงชื่อ <span class="w w-m"></span> ผู้รับเงิน<span class="hint hint-b">เซ็น: นายสมมุติ อาสาจิต</span></div>
   </div>
-</section>
-
-<!-- ══════════════ L3-01 หน้า 2: รูปถ่ายพัสดุ ══════════════ -->
-<section class="sheet">
-  <div class="formtitle">รูปถ่ายพัสดุ ณ เวลาที่ตรวจรับ</div>
-  <div class="formsub">แนบประกอบใบเสร็จเลขที่ <span class="w w-xs"></span> &nbsp; วันที่ <span class="w w-s"></span></div>
-  <div class="photobox">ติดรูปถ่ายพัสดุตรงนี้</div>
-  <div class="row">รายการพัสดุในรูป <span class="w w-l"></span></div>
   <div class="sign">
-    <div><span class="w w-m"></span><br>ผู้ตรวจรับ</div>
-  </div>
-</section>
-
-<!-- ══════════════ L3-02 หน้า 1–2: วจ.6 ══════════════ -->
-<section class="sheet">
-  <div class="formcode">วจ.6</div>
-  <div class="formtitle">ใบสำคัญรับเงิน สำหรับบุคคลภายนอก</div>
-  <div class="formsub">(สำหรับผู้รับเงินที่ไม่สามารถออกใบเสร็จรับเงินได้)</div>
-
-  <div class="row">ข้าพเจ้า <span class="w w-l"></span> อายุ <span class="w w-xs"></span> ปี</div>
-  <div class="row">อยู่บ้านเลขที่ <span class="w w-s"></span> ตำบล <span class="w w-s"></span>
-    อำเภอ <span class="w w-s"></span></div>
-  <div class="row">จังหวัด <span class="w w-s"></span> &nbsp; วันที่ <span class="w w-s"></span></div>
-  <div class="row">ได้รับเงินจากโครงการ <span class="w w-l"></span></div>
-  <div class="row">เป็นค่า <span class="w w-l"></span></div>
-
-  <table class="grid">
-    <tr><th>รายการ</th><th style="width:28%">จำนวนเงิน (บาท)</th></tr>
-    <tr><td class="h"></td><td class="h"></td></tr>
-    <tr><td class="right">รวมทั้งสิ้น</td><td class="h"></td></tr>
-  </table>
-  <div class="row">จำนวนเงินเป็นตัวอักษร <span class="w w-l"></span></div>
-
-  <div class="row" style="margin-top:22px"><span class="stampbox">(พื้นที่ประทับตรา)</span></div>
-
-  <div class="sign">
-    <div><span class="w w-m"></span><br>ผู้รับเงิน</div>
-    <div><span class="w w-m"></span><br>ผู้จ่ายเงิน</div>
+    <div>ลงชื่อ <span class="w w-m"></span> ผู้จ่ายเงิน<span class="hint hint-b">เซ็น: ผศ.ดร.วิจัย หวังวิเคราะห์</span></div>
   </div>
 </section>
 
 <section class="sheet">
   <div class="formcode">วจ.6</div>
-  <div class="formtitle">ใบสำคัญรับเงิน สำหรับบุคคลภายนอก</div>
-  <div class="formsub">(สำหรับผู้รับเงินที่ไม่สามารถออกใบเสร็จรับเงินได้)</div>
+  <div class="formtitle">ใบสำคัญรับเงิน</div>
+  <div class="formsub">สำหรับผู้รับเงินที่ไม่สามารถออกใบเสร็จรับเงินได้</div>
 
-  <div class="row">ข้าพเจ้า <span class="w w-l"></span> อายุ <span class="w w-xs"></span> ปี</div>
-  <div class="row">อยู่บ้านเลขที่ <span class="w w-s"></span> ตำบล <span class="w w-s"></span>
-    อำเภอ <span class="w w-s"></span></div>
-  <div class="row">จังหวัด <span class="w w-s"></span> &nbsp; วันที่ <span class="w w-s"></span></div>
-  <div class="row">ได้รับเงินจากโครงการ <span class="w w-l"></span></div>
-  <div class="row">เป็นค่า <span class="w w-l"></span></div>
+  <div class="row right">เขียนที่ <span class="w w-m"></span><span class="hint">มหาวิทยาลัยแม่ฟ้าหลวง</span></div>
+  <div class="row right">วันที่ <span class="w w-s"></span><span class="hint">14 พ.ค. 2569</span></div>
+
+  <div class="row">ข้าพเจ้า <span class="w w-l"></span><span class="hint">นางเสมือน ใจดีมาก</span>
+    อายุ <span class="w w-xs"></span> ปี<span class="hint">41</span></div>
+  <div class="row">อยู่บ้านเลขที่ <span class="w w-m"></span><span class="hint">123/4 หมู่บ้านไม่มีจริง</span>
+    ตำบล <span class="w w-s"></span><span class="hint">เพ้อฝัน</span></div>
+  <div class="row">อำเภอ <span class="w w-s"></span><span class="hint">นึกเอา</span>
+    จังหวัด <span class="w w-m"></span><span class="hint">ทดสอบธานี</span></div>
+
+  <div class="row">ได้รับเงินจาก <span class="w w-xl"></span>
+    <span class="hint hint-b">เขียน: โครงการทดสอบระบบตรวจเอกสาร โดย ผศ.ดร.วิจัย หวังวิเคราะห์</span></div>
+  <div class="row">ดังรายการต่อไปนี้</div>
 
   <table class="grid">
-    <tr><th>รายการ</th><th style="width:28%">จำนวนเงิน (บาท)</th></tr>
-    <tr><td class="h"></td><td class="h"></td></tr>
-    <tr><td class="right">รวมทั้งสิ้น</td><td class="h"></td></tr>
+    <tr><th style="width:62%">รายการ</th><th style="width:38%">จำนวนเงิน (บาท)</th></tr>
+    <tr><td class="h"><span class="hint hint-b">เขียน: ค่าตอบแทนผู้ให้ข้อมูล จำนวน 1 คน</span></td><td class="h right"><span class="hint">100.00</span></td></tr>
+    <tr><td class="h right"><strong>รวมเงินทั้งสิ้น</strong></td><td class="h right"><span class="hint">100.00</span></td></tr>
   </table>
-  <div class="row">จำนวนเงินเป็นตัวอักษร <span class="w w-l"></span></div>
 
-  <div class="row" style="margin-top:22px"><span class="stampbox">(พื้นที่ประทับตรา)</span></div>
+  <div class="row">จำนวนเงิน (ตัวอักษร) <span class="w w-l"></span><span class="hint">หนึ่งร้อยบาทถ้วน</span></div>
+
+  <div class="row" style="margin-top:22px">
+    <div class="stampbox">กรอบตราประทับ<span class="hint hint-b">เขียนในกรอบ: จ่ายแล้ว</span></div>
+  </div>
 
   <div class="sign">
-    <div><span class="w w-m"></span><br>ผู้รับเงิน</div>
-    <div><span class="w w-m"></span><br>ผู้จ่ายเงิน</div>
+    <div>ลงชื่อ <span class="w w-m"></span> ผู้รับเงิน<span class="hint hint-b">เซ็น: นางเสมือน ใจดีมาก</span></div>
+  </div>
+  <div class="sign">
+    <div>ลงชื่อ <span class="w w-m"></span> ผู้จ่ายเงิน<span class="hint hint-b">เซ็น: ผศ.ดร.วิจัย หวังวิเคราะห์</span></div>
   </div>
 </section>
 
-<!-- ══════════════ L3-02 หน้า 3: แผ่นแทนสำเนาบัตร ══════════════ -->
 <section class="sheet">
   <div class="formtitle">สำเนาบัตรประจำตัวประชาชนผู้รับเงิน</div>
-  <div class="formsub">แผ่นแทนสำหรับการทดสอบระบบ — ไม่ใช่สำเนาบัตรจริง และใช้แทนบัตรจริงไม่ได้</div>
-
-  <table class="grid">
-    <tr><th style="width:8%">ที่</th><th>ชื่อผู้รับเงิน</th><th style="width:30%">ลงชื่อรับรองสำเนาถูกต้อง</th></tr>
-    <tr><td class="h center">1</td><td class="h"></td><td class="h"></td></tr>
-    <tr><td class="h center">2</td><td class="h"></td><td class="h"></td></tr>
-  </table>
-
-  <div class="warn" style="margin-top:20px; font-size:13.5px">
-    แผ่นนี้ใช้แทนสำเนาบัตรประจำตัวประชาชนในการทดสอบเท่านั้น เพื่อไม่ให้ต้องนำบัตรจริงของใครเข้าระบบทดสอบ
-    และเพื่อไม่สร้างเอกสารแสดงตนปลอม ตอนทดสอบกับเอกสารจริงภายหลัง จุดนี้จะเป็นสำเนาบัตรจริงที่ผ่านการปิดบัง
-    ข้อมูลโดย <code>app/js/pii-mask.js</code> แล้ว
+  <div class="formsub">แบบกรอกข้อมูลสำหรับการทดสอบระบบ — ใช้แทนการถ่ายสำเนาบัตรจริง</div>
+  <div style="border:1px solid #000; padding:12px 14px; margin-bottom:14px">
+    <div class="row" style="margin-top:0"><strong>ผู้รับเงินคนที่ 1</strong></div>
+    <div class="row">ชื่อ-สกุล <span class="w w-l"></span><span class="hint">นายสมมุติ อาสาจิต</span>
+      อายุ <span class="w w-xs"></span> ปี<span class="hint">34</span></div>
+    <div class="row">เลขประจำตัวประชาชน <span class="w w-m"></span><span class="hint">1 8899 00011 22 3</span></div>
+    <div class="row">เกิดวันที่ <span class="w w-m"></span><span class="hint">7 มีนาคม 2535</span></div>
+    <div class="row">ที่อยู่ <span class="w w-l"></span><span class="hint">99/1 หมู่บ้านสมมุติ ต.ทดลองใจ</span></div>
+    <div class="row"><span class="w w-xl"></span><span class="hint hint-b">เขียนต่อ: อ.ลองดู จ.สมมุติบุรี 99001</span></div>
+    <div class="row">วันบัตรหมดอายุ <span class="w w-m"></span><span class="hint">7 มีนาคม 2573</span></div>
+    <div class="row" style="margin-top:14px">สำเนาถูกต้อง <span class="w w-m"></span><span class="hint hint-b">เซ็น: นายสมมุติ อาสาจิต</span></div>
   </div>
-  <div class="row" style="margin-top:28px">วันที่ <span class="w w-s"></span></div>
+  <div style="border:1px solid #000; padding:12px 14px; margin-bottom:14px">
+    <div class="row" style="margin-top:0"><strong>ผู้รับเงินคนที่ 2</strong></div>
+    <div class="row">ชื่อ-สกุล <span class="w w-l"></span><span class="hint">นางเสมือน ใจดีมาก</span>
+      อายุ <span class="w w-xs"></span> ปี<span class="hint">41</span></div>
+    <div class="row">เลขประจำตัวประชาชน <span class="w w-m"></span><span class="hint">3 7700 55566 77 8</span></div>
+    <div class="row">เกิดวันที่ <span class="w w-m"></span><span class="hint">22 พฤศจิกายน 2528</span></div>
+    <div class="row">ที่อยู่ <span class="w w-l"></span><span class="hint">123/4 หมู่บ้านไม่มีจริง ต.เพ้อฝัน</span></div>
+    <div class="row"><span class="w w-xl"></span><span class="hint hint-b">เขียนต่อ: อ.นึกเอา จ.ทดสอบธานี 99002</span></div>
+    <div class="row">วันบัตรหมดอายุ <span class="w w-m"></span><span class="hint">22 พฤศจิกายน 2571</span></div>
+    <div class="row" style="margin-top:14px">สำเนาถูกต้อง <span class="w w-m"></span><span class="hint hint-b">เซ็น: นางเสมือน ใจดีมาก</span></div>
+  </div>
+  <div class="row">วันที่ <span class="w w-s"></span><span class="hint">14 พ.ค. 2569</span></div>
 </section>
 
-<!-- ══════════════ L3-03 หน้า 1: วจ.3 ══════════════ -->
 <section class="sheet">
-  <div class="formcode">วจ.3</div>
-  <div class="formtitle">แบบขออนุมัติเดินทางไปปฏิบัติงานวิจัย</div>
-  <div class="formsub">เสนอก่อนวันเดินทาง</div>
+  <div class="formtitle">ใบขออนุญาตไปราชการ</div>
+  <div class="formsub">สำนักวิชาทดลอง มหาวิทยาลัยแม่ฟ้าหลวง</div>
 
-  <div class="row">เรียน ประธานคณะกรรมการส่งเสริมและพัฒนางานวิจัย</div>
-  <div class="row">ข้าพเจ้า <span class="w w-l"></span> หัวหน้าโครงการ</div>
-  <div class="row">ชื่อโครงการ <span class="w w-xl"></span></div>
-  <div class="row"><span class="w w-xl"></span></div>
-  <div class="row">ขออนุมัติเดินทางไปปฏิบัติงานวิจัย ณ <span class="w w-l"></span></div>
-  <div class="row">ระหว่างวันที่ <span class="w w-s"></span> ถึงวันที่ <span class="w w-s"></span>
-    รวม <span class="w w-xs"></span> วัน</div>
-  <div class="row">ผู้ร่วมเดินทาง <span class="w w-l"></span></div>
+  <div class="row right">เขียนที่ <span class="w w-m"></span><span class="hint">มหาวิทยาลัยแม่ฟ้าหลวง</span></div>
+  <div class="row right">วันที่ <span class="w w-s"></span><span class="hint">25 พ.ค. 2569</span></div>
 
-  <table class="grid">
-    <tr><th>ประมาณการค่าใช้จ่าย</th><th style="width:22%">ตัวคูณ</th><th style="width:24%">จำนวนเงิน (บาท)</th></tr>
-    <tr><td class="h">ค่าเบี้ยเลี้ยงเดินทาง</td><td class="h"></td><td class="h"></td></tr>
-    <tr><td class="h"></td><td class="h"></td><td class="h"></td></tr>
-    <tr><td colspan="2" class="right">รวม</td><td class="h"></td></tr>
-  </table>
+  <div class="row">เรียน <span class="w w-l"></span><span class="hint">หัวหน้าสำนักวิชาทดลอง</span></div>
+  <div class="row">ข้าพเจ้า <span class="w w-l"></span><span class="hint">ผศ.ดร.วิจัย หวังวิเคราะห์</span>
+    ตำแหน่ง <span class="w w-m"></span><span class="hint">อาจารย์</span></div>
+  <div class="row">สังกัด <span class="w w-xl"></span><span class="hint">สำนักวิชาทดลอง</span></div>
+  <div class="row">ขออนุญาตไปราชการเพื่อ <span class="w w-xl"></span></div>
+  <div class="row"><span class="w w-xl"></span><span class="hint hint-b">เขียน: เก็บข้อมูลภาคสนามตามโครงการทดสอบระบบตรวจเอกสาร</span></div>
+  <div class="row">ณ <span class="w w-xl"></span><span class="hint">จังหวัดสมมุติบุรี</span></div>
+  <div class="row">ตั้งแต่วันที่ <span class="w w-s"></span><span class="hint">1 มิ.ย. 2569</span>
+    ถึงวันที่ <span class="w w-s"></span><span class="hint">3 มิ.ย. 2569</span>
+    รวม <span class="w w-xs"></span> วัน<span class="hint">3</span></div>
+  <div class="row">ในระหว่างนี้มอบหมายให้ <span class="w w-l"></span><span class="hint">นายร่วมทาง เดินไกล</span> ปฏิบัติงานแทน</div>
 
   <div class="sign">
-    <div><span class="w w-m"></span><br>ผู้ขออนุมัติ</div>
-    <div><span class="w w-m"></span><br>ผู้อนุมัติ</div>
+    <div>ลงชื่อ <span class="w w-m"></span> ผู้ขออนุญาต<span class="hint hint-b">เซ็น: ผศ.ดร.วิจัย หวังวิเคราะห์</span></div>
+  </div>
+  <div class="row" style="margin-top:26px">ความเห็นผู้บังคับบัญชา <span class="w w-l"></span><span class="hint">อนุญาต</span></div>
+  <div class="sign">
+    <div>ลงชื่อ <span class="w w-m"></span> ผู้บังคับบัญชา<span class="hint hint-b">เซ็น: ผศ.ดร.บังคับ บัญชาการ</span></div>
   </div>
 </section>
 
-<!-- ══════════════ L3-03 หน้า 2: ใบลา ══════════════ -->
-<section class="sheet">
-  <div class="formtitle">แบบใบลา/ขอหยุดงาน</div>
-  <div class="formsub">&nbsp;</div>
-
-  <div class="row">เรียน หัวหน้าหน่วยงาน</div>
-  <div class="row">ข้าพเจ้า <span class="w w-l"></span> ตำแหน่ง <span class="w w-s"></span></div>
-  <div class="row">สังกัด <span class="w w-l"></span></div>
-  <div class="row">ขออนุญาตหยุดงานเพื่อไปปฏิบัติงานวิจัย</div>
-  <div class="row">ตั้งแต่วันที่ <span class="w w-s"></span> ถึงวันที่ <span class="w w-s"></span>
-    รวม <span class="w w-xs"></span> วัน</div>
-  <div class="row">เหตุผล <span class="w w-xl"></span></div>
-  <div class="row"><span class="w w-xl"></span></div>
-
-  <div class="sign" style="margin-top:50px">
-    <div><span class="w w-m"></span><br>ผู้ขอลา</div>
-    <div><span class="w w-m"></span><br>ผู้บังคับบัญชา</div>
-  </div>
-</section>
-
-<!-- ══════════════ L3-03 หน้า 3: วจ.4 ══════════════ -->
-<section class="sheet">
-  <div class="formcode">วจ.4</div>
-  <div class="formtitle">แบบรายงานการเดินทางไปปฏิบัติงาน</div>
-  <div class="formsub">เสนอหลังกลับจากการเดินทาง</div>
-
-  <div class="row">ชื่อโครงการ <span class="w w-xl"></span></div>
-  <div class="row"><span class="w w-xl"></span></div>
-  <div class="row">ผู้รายงาน <span class="w w-l"></span> วันที่รายงาน <span class="w w-s"></span></div>
-  <div class="row">เดินทางระหว่างวันที่ <span class="w w-s"></span> ถึง <span class="w w-s"></span>
-    ณ <span class="w w-m"></span></div>
-
-  <div class="row" style="margin-top:14px">ผลการปฏิบัติงาน</div>
-  <div class="row"><span class="w w-xl"></span></div>
-  <div class="row"><span class="w w-xl"></span></div>
-  <div class="row"><span class="w w-xl"></span></div>
-  <div class="row"><span class="w w-xl"></span></div>
-
-  <div class="sign" style="margin-top:40px">
-    <div><span class="w w-m"></span><br>ผู้รายงาน</div>
-  </div>
-</section>
-
-<!-- ══════════════ L3-03 หน้า 4: วจ.2 ══════════════ -->
 <section class="sheet">
   <div class="formcode">วจ.2</div>
-  <div class="formtitle">ใบรับรองการจ่ายเงิน</div>
-  <div class="formsub">(ใช้กรณีไม่สามารถเรียกใบเสร็จรับเงินจากผู้รับเงินได้)</div>
+  <div class="formtitle">ใบรับรองแทนใบเสร็จรับเงิน</div>
+  <div class="formsub">ใช้กรณีจ่ายเงินแล้วไม่อาจเรียกใบเสร็จรับเงินจากผู้รับเงินได้</div>
 
-  <div class="row">ข้าพเจ้า <span class="w w-l"></span> หัวหน้าโครงการ</div>
-  <div class="row">ชื่อโครงการ <span class="w w-xl"></span></div>
-  <div class="row">ขอรับรองว่าได้จ่ายเงินไปจริง เมื่อวันที่ <span class="w w-s"></span></div>
+  <div class="row">ส่วนราชการ <span class="w w-xl"></span><span class="hint">สำนักวิชาทดลอง มหาวิทยาลัยแม่ฟ้าหลวง</span></div>
+  <div class="row">โครงการ <span class="w w-xl"></span></div>
+  <div class="row"><span class="w w-xl"></span><span class="hint hint-b">เขียน: โครงการทดสอบระบบตรวจเอกสาร โดย ผศ.ดร.วิจัย หวังวิเคราะห์</span></div>
 
   <table class="grid">
-    <tr><th>รายการ</th><th style="width:28%">จำนวนเงิน (บาท)</th></tr>
-    <tr><td class="h"></td><td class="h"></td></tr>
-    <tr><td class="h"></td><td class="h"></td></tr>
-    <tr><td class="right">รวมทั้งสิ้น</td><td class="h"></td></tr>
+    <tr><th style="width:17%">วัน เดือน ปี</th><th style="width:53%">รายละเอียดรายจ่าย</th>
+        <th style="width:30%">จำนวนเงิน (บาท)</th></tr>
+    <tr><td class="h"><span class="hint">1-3 มิ.ย. 2569</span></td><td class="h"><span class="hint hint-b">เขียน: ค่าเบี้ยเลี้ยงเดินทาง 1 คน 3 วัน (350 บาท/วัน)</span></td><td class="h right"><span class="hint">1,050.00</span></td></tr>
+    <tr><td class="h"></td><td class="h"></td><td class="h"></td></tr>
+    <tr><td class="h" colspan="2" style="text-align:right"><strong>รวมเงินทั้งสิ้น</strong></td>
+        <td class="h right"><span class="hint">1,050.00</span></td></tr>
   </table>
-  <div class="row">จำนวนเงินเป็นตัวอักษร <span class="w w-l"></span></div>
 
-  <div class="row" style="margin-top:22px"><span class="stampbox">(พื้นที่ประทับตรา)</span></div>
+  <div class="row">จำนวนเงิน (ตัวอักษร) <span class="w w-l"></span><span class="hint">หนึ่งพันห้าสิบบาทถ้วน</span></div>
+  <div class="row">ข้าพเจ้าขอรับรองว่ารายจ่ายข้างต้นนี้ได้จ่ายไปในงานของทางราชการโดยแท้จริง</div>
+
+  <div class="row" style="margin-top:20px">
+    <div class="stampbox">กรอบตราประทับ<span class="hint hint-b">เขียนในกรอบ: จ่ายแล้ว</span></div>
+  </div>
 
   <div class="sign">
-    <div><span class="w w-m"></span><br>ผู้รับรอง</div>
+    <div>ลงชื่อ <span class="w w-m"></span> ผู้ขอรับรอง<span class="hint hint-b">เซ็น: ผศ.ดร.วิจัย หวังวิเคราะห์</span></div>
+  </div>
+  <div class="row right" style="margin-top:6px">วันที่ <span class="w w-s"></span><span class="hint">5 มิ.ย. 2569</span></div>
+</section>
+
+<section class="sheet pre">
+  <div class="formcode">วจ.3</div>
+  <div class="formtitle">บันทึกข้อความขออนุมัติเดินทางไปปฏิบัติงานวิจัย</div>
+  <div class="formsub">(แผ่นนี้พิมพ์ข้อความครบแล้ว ไม่ต้องเขียนอะไร — พิมพ์ออกมาแล้วถ่ายรูปได้เลย)</div>
+
+  <div class="letterhead">
+    <div class="name">มหาวิทยาลัยแม่ฟ้าหลวง</div>
+    <div class="meta">สำนักวิชาทดลอง</div>
+  </div>
+
+  <div class="row">ที่ อว 7200/2569-014<span style="float:right">วันที่ 25 พฤษภาคม 2569</span></div>
+  <div class="row" style="clear:both">เรื่อง &nbsp; ขออนุมัติเดินทางไปปฏิบัติงานวิจัย</div>
+  <div class="row">เรียน &nbsp; ประธานคณะกรรมการบริหารโครงการวิจัย</div>
+
+  <div class="row">ด้วยข้าพเจ้า ผศ.ดร.วิจัย หวังวิเคราะห์ หัวหน้าโครงการทดสอบระบบตรวจเอกสาร
+  มีความประสงค์จะเดินทางไปเก็บข้อมูลภาคสนามตามแผนงานวิจัย ณ จังหวัดสมมุติบุรี
+  ระหว่างวันที่ 1 มิถุนายน 2569 ถึงวันที่ 3 มิถุนายน 2569 รวม 3 วัน</div>
+
+  <div class="row">ผู้เดินทาง</div>
+  <table class="grid">
+    <tr><th style="width:10%">ลำดับ</th><th style="width:48%">ชื่อ-สกุล</th><th style="width:42%">ตำแหน่งในโครงการ</th></tr>
+    <tr><td class="center">1</td><td>ผศ.ดร.วิจัย หวังวิเคราะห์</td><td>หัวหน้าโครงการ</td></tr>
+    <tr><td class="center">2</td><td>นายร่วมทาง เดินไกล</td><td>ผู้ช่วยนักวิจัย</td></tr>
+  </table>
+
+  <div class="row">ประมาณการค่าใช้จ่าย</div>
+  <table class="grid">
+    <tr><th style="width:70%">รายการ</th><th style="width:30%">จำนวนเงิน (บาท)</th></tr>
+    <tr><td>ค่าเบี้ยเลี้ยงเดินทาง 1 คน 3 วัน (350 บาท/วัน)</td><td class="right">1,050.00</td></tr>
+    <tr><td class="right"><strong>รวมเงินทั้งสิ้น</strong></td><td class="right">1,050.00</td></tr>
+  </table>
+
+  <div class="row">จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ</div>
+
+  <div class="sign">
+    <div>(ผศ.ดร.วิจัย หวังวิเคราะห์)<br>ผู้ขออนุมัติ</div>
+  </div>
+  <div class="row" style="margin-top:22px">ความเห็น &nbsp; อนุมัติ</div>
+  <div class="sign">
+    <div>(รศ.ดร.อนุมัติ ชอบพิจารณา)<br>ประธานคณะกรรมการบริหารโครงการวิจัย<br>28 พฤษภาคม 2569</div>
+  </div>
+</section>
+
+<section class="sheet pre">
+  <div class="formcode">วจ.4</div>
+  <div class="formtitle">รายงานผลการเดินทางไปปฏิบัติงานวิจัย</div>
+  <div class="formsub">(แผ่นนี้พิมพ์ข้อความครบแล้ว ไม่ต้องเขียนอะไร — พิมพ์ออกมาแล้วถ่ายรูปได้เลย)</div>
+
+  <div class="letterhead">
+    <div class="name">มหาวิทยาลัยแม่ฟ้าหลวง</div>
+    <div class="meta">สำนักวิชาทดลอง</div>
+  </div>
+
+  <div class="row">ที่ อว 7200/2569-021<span style="float:right">วันที่ 5 มิถุนายน 2569</span></div>
+  <div class="row" style="clear:both">เรื่อง &nbsp; รายงานผลการเดินทางไปปฏิบัติงานวิจัย</div>
+  <div class="row">เรียน &nbsp; ประธานคณะกรรมการบริหารโครงการวิจัย</div>
+
+  <div class="row">ตามที่ได้รับอนุมัติให้เดินทางไปเก็บข้อมูลภาคสนามตามโครงการทดสอบระบบตรวจเอกสาร
+  ณ จังหวัดสมมุติบุรี ระหว่างวันที่ 1 มิถุนายน 2569 ถึงวันที่ 3 มิถุนายน 2569 นั้น
+  บัดนี้ได้ดำเนินการเสร็จสิ้นแล้ว จึงขอรายงานผลดังนี้</div>
+
+  <table class="grid">
+    <tr><th style="width:22%">วันที่</th><th style="width:78%">กิจกรรมที่ดำเนินการ</th></tr>
+    <tr><td>1 มิถุนายน 2569</td><td>เดินทางถึงพื้นที่ ประสานงานกับผู้นำชุมชน ชี้แจงวัตถุประสงค์โครงการ</td></tr>
+    <tr><td>2 มิถุนายน 2569</td><td>เก็บข้อมูลจากผู้ให้ข้อมูล จำนวน 2 ราย</td></tr>
+    <tr><td>3 มิถุนายน 2569</td><td>ตรวจสอบความครบถ้วนของข้อมูล และเดินทางกลับ</td></tr>
+  </table>
+
+  <div class="row">ผลที่ได้รับ &nbsp; ได้ข้อมูลภาคสนามครบตามแผนงานที่กำหนดไว้ สามารถนำไปใช้ในการวิเคราะห์ในขั้นตอนถัดไปได้</div>
+  <div class="row">ค่าใช้จ่ายที่เกิดขึ้นจริง &nbsp; ค่าเบี้ยเลี้ยงเดินทาง 1 คน 3 วัน เป็นเงิน 1,050.00 บาท</div>
+  <div class="row">จึงเรียนมาเพื่อโปรดทราบ</div>
+
+  <div class="sign">
+    <div>(ผศ.ดร.วิจัย หวังวิเคราะห์)<br>ผู้รายงาน</div>
   </div>
 </section>
 
