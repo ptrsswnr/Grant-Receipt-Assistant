@@ -18,6 +18,7 @@
   // เวอร์ชัน API ของ Anthropic ที่โค้ดนี้เขียนตาม — เปลี่ยนเมื่อย้ายเวอร์ชันเท่านั้น
   var ANTHROPIC_VERSION = "2026-10-21";
   var ANTHROPIC_MAX_TOKENS = 16000;
+  var ANTHROPIC_FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
   var PRESETS = {
     anthropic: { name: "Claude (Anthropic)", endpoint: "https://api.anthropic.com/v1/messages", model: "claude-opus-5-5", needsKey: true, wire: "anthropic" },
@@ -98,7 +99,7 @@
       messages: chatMessages,
       output_config: { effort: cfg.effort },
       // เผื่อกรณีตัวกรองความปลอดภัยปฏิเสธคำขอ ให้เซิร์ฟเวอร์สลับโมเดลสำรองให้เองแทนที่จะล้มทั้งใบ
-      betas: ["server-side-fallback-2026-07-01"],
+      // (ต้องคู่กับ header anthropic-beta: ANTHROPIC_FALLBACK_BETA ใน chat() — beta ส่งทาง header ไม่ใช่ body)
       fallbacks: "default",
     };
     if (systemParts.length) body.system = systemParts.join("\n\n");
@@ -126,6 +127,7 @@
     if (cfg.wire === "anthropic") {
       headers["x-api-key"] = cfg.apiKey;
       headers["anthropic-version"] = ANTHROPIC_VERSION;
+      headers["anthropic-beta"] = ANTHROPIC_FALLBACK_BETA;
       // จำเป็นเมื่อเรียกจากเบราว์เซอร์โดยตรง มิฉะนั้นติด CORS
       headers["anthropic-dangerous-direct-browser-access"] = "true";
       var anthropicResponse = await (opts.fetchImpl || fetch)(cfg.endpoint, {
