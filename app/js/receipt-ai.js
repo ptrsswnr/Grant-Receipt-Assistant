@@ -23,7 +23,8 @@ window.analyzeReceiptWithAI = async function (file, categories, ocrText) {
   var prompt =
     (useImage ? "อ่านใบเสร็จรับเงินในรูปนี้" : "อ่านใบเสร็จรับเงินจากข้อความ OCR ด้านล่าง") +
     " แล้วตอบกลับเป็น JSON เท่านั้น (ห้ามมีข้อความอื่นนอกเหนือจาก JSON) รูปแบบ:\n" +
-    '{"vendorName": string, "date": "YYYY-MM-DD", "amount": number, "category": string}\n' +
+    '{"vendorName": string, "date": "YYYY-MM-DD", "amount": number, "category": string, "itemSummary": string}\n' +
+    window.ReceiptPipeline.ITEM_SUMMARY_PROMPT + "\n" +
     "amount ต้องเป็นตัวเลขล้วน ไม่มีสัญลักษณ์สกุลเงินหรือคอมมา\n" +
     "amount คือยอดรวมทั้งสิ้นที่จ่ายจริงรวมภาษีมูลค่าเพิ่มแล้ว (รวมเงินทั้งสิ้น / Grand total / Net total) " +
     "ห้ามใช้มูลค่าสินค้าก่อนภาษี (รวมมูลค่าสินค้า / Sub total) หรือยอดภาษี\n" +
@@ -68,5 +69,6 @@ function parseReceiptFields(content, categories) {
     confirmedDate: parsed.date || "",
     confirmedCategory: categories.indexOf(parsed.category) !== -1 ? parsed.category : "",
     confirmedVendorName: parsed.vendorName || "",
+    confirmedItemSummary: window.ReceiptPipeline.cleanItemSummary(parsed.itemSummary),
   };
 }

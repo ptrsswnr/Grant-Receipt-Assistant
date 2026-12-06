@@ -88,6 +88,8 @@ function receiptCardHtml(receiptPath, receipt, files, projectName) {
     '<div class="receipt-card">' +
       '<div class="receipt-card__thumb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>' +
       '<div class="receipt-card__body">' +
+        '<div class="receipt-card__title">' + esc(window.ReceiptPipeline.receiptTitle(receipt, receiptPath.split("/").pop())) +
+          (receipt.confirmedItemSummary ? ' <span class="receipt-card__id">' + esc(receiptPath.split("/").pop()) + '</span>' : '') + '</div>' +
         '<div class="receipt-card__amount">' + esc(formatCurrency(receipt.confirmedAmount)) + '</div>' +
         '<div class="receipt-card__meta">' + esc(projectName || "(ไม่พบโครงการ)") + ' · ' + esc(receipt.confirmedDate) + ' · ' + esc(receipt.confirmedCategory) + ' · ' + esc(receipt.confirmedVendorName) +
           (receipt.revisionCount ? ' · แก้ไขแล้ว ' + receipt.revisionCount + ' ครั้ง' : '') + '</div>' +
@@ -116,7 +118,7 @@ function paneItemHtml(receiptPath, receipt) {
   var chipClass = STATUS_CHIP_CLASS[receipt.status] || "chip-status--pending";
   return '<button type="button" class="receipt-pane__item" data-receipt-path="' + esc(receiptPath) + '">' +
     '<span class="receipt-pane__amount">' + esc(formatCurrency(receipt.confirmedAmount)) + '</span>' +
-    '<span class="receipt-pane__meta">' + esc(receipt.confirmedCategory) + '</span>' +
+    '<span class="receipt-pane__meta">' + esc(receipt.confirmedItemSummary || receipt.confirmedCategory) + '</span>' +
     '<span class="receipt-pane__foot"><span class="chip-status ' + chipClass + '">' + esc(receipt.status || "ไม่ทราบสถานะ") + '</span>' +
     '<span class="receipt-pane__date">' + esc(receipt.confirmedDate) + '</span></span>' +
   '</button>';

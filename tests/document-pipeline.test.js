@@ -78,10 +78,11 @@ test("splitAndClassify falls back to keywords (and keeps the reason) when the LL
 });
 
 test("payment documents extract the existing receipt fields; values outside the allowed shape become null", async () => {
-  const ai = fakeAi([{ amount: "3,200.00", date: "2026-11-01", vendorName: "ร้านเครื่องเขียนสยาม", category: "หมวดที่ไม่มีจริง" }]);
+  const ai = fakeAi([{ amount: "3,200.00", date: "2026-11-01", vendorName: "ร้านเครื่องเขียนสยาม", category: "หมวดที่ไม่มีจริง", itemSummary: " กระดาษ A4 5 รีม [บุคคล-A] " }]);
   const r = await DP.extractDocumentFields({ documentTypeId: "tax-invoice-full" }, pages[0].text, [], TYPES, CATEGORIES, { AiClient: ai });
   assert.equal(r.kind, "payment");
-  assert.deepEqual(r.receipt, { amount: 3200, date: "2026-11-01", vendorName: "ร้านเครื่องเขียนสยาม", category: null });
+  assert.deepEqual(r.receipt, { amount: 3200, date: "2026-11-01", vendorName: "ร้านเครื่องเขียนสยาม", itemSummary: "กระดาษ A4 5 รีม", category: null });
+  assert.match(ai.prompts[0], /itemSummary/);
   assert.equal(r.fields, null);
   assert.match(ai.prompts[0], /ค่าวัสดุสำนักงาน/);
 });

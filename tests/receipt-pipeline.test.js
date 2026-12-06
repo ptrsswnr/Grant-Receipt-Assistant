@@ -166,3 +166,24 @@ test("classifyAttachedFiles keeps every type in a file; evidence is their union 
   // ข้อมูลเก่าที่มีแค่ documentTypeId ยังใช้ได้
   assert.deepEqual(RP.buildEvidence(files, [{ documentTypeId: "voucher-vj1" }], DC).documentTypeIds, ["voucher-vj1"]);
 });
+
+test("cleanItemSummary strips masked placeholders, trims and caps length", () => {
+  const RP = require("../app/js/receipt-pipeline.js");
+  assert.strictEqual(RP.cleanItemSummary("  หมึกพิมพ์ HP   2 กล่อง, "), "หมึกพิมพ์ HP 2 กล่อง");
+  assert.strictEqual(RP.cleanItemSummary("ค่าตอบแทน [บุคคล-A] 1 คน"), "ค่าตอบแทน 1 คน");
+  assert.strictEqual(RP.cleanItemSummary("null"), null);
+  assert.strictEqual(RP.cleanItemSummary(""), null);
+  assert.strictEqual(RP.cleanItemSummary(undefined), null);
+  assert.strictEqual(RP.cleanItemSummary("ก".repeat(100)).length, 80);
+});
+
+test("receiptTitle prefers the item summary, falls back to the receipt id", () => {
+  const RP = require("../app/js/receipt-pipeline.js");
+  assert.strictEqual(RP.receiptTitle({ confirmedItemSummary: "แผ่น CD 1 แพ็ค" }, "receipt001"), "แผ่น CD 1 แพ็ค");
+  assert.strictEqual(RP.receiptTitle({}, "receipt002"), "receipt002");
+});
+
+test("revisionSnapshot keeps the previous item summary", () => {
+  const RP = require("../app/js/receipt-pipeline.js");
+  assert.strictEqual(RP.revisionSnapshot({ confirmedItemSummary: "หมึกพิมพ์" }, "replace", 1).confirmedItemSummary, "หมึกพิมพ์");
+});

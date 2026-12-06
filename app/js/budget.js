@@ -115,6 +115,8 @@
     var chip = STATUS_CHIP_CLASS[r.status] || "chip-status--pending";
     var calloutKind = chip.replace("chip-status--", "").replace("pending", "reject");
     var html = '<li class="line-receipt"><div class="line-receipt__head">' +
+      '<span class="line-receipt__title">' + esc(window.ReceiptPipeline.receiptTitle(r, rec.id)) +
+        (r.confirmedItemSummary ? ' <span class="receipt-card__id">' + esc(rec.id) + '</span>' : '') + '</span>' +
       '<span class="chip-status ' + chip + '">' + esc(r.status || "ไม่ทราบสถานะ") + '</span>' +
       '<span class="line-receipt__amount">' + (typeof r.confirmedAmount === "number" ? money(r.confirmedAmount) : "-") + '</span>' +
       '<span class="text-small">' + esc([r.confirmedDate, r.confirmedVendorName, r.revisionCount ? "แก้ไขแล้ว " + r.revisionCount + " ครั้ง" : ""].filter(Boolean).join(" · ")) + '</span>' +

@@ -139,6 +139,7 @@ var SAMPLE_VENDORS = [
       ? window.ReceiptPipeline.humanizeAdvice(r.aiExplanation, window.ReceiptPipeline.referenceNames(window.RECEIPT_DATA))
       : "";
     document.getElementById("revisionSummary").innerHTML =
+      (r.confirmedItemSummary ? '<p class="receipt-card__title" style="margin:0 0 4px;">' + esc(r.confirmedItemSummary) + '</p>' : '') +
       '<p class="text-body" style="margin:0 0 8px;"><span class="chip-status ' + chip + '">' + esc(r.status) + '</span> ' +
         esc(formatCurrency(r.confirmedAmount)) + ' · ' + esc([r.confirmedDate, r.confirmedCategory, r.confirmedVendorName].filter(Boolean).join(" · ")) +
         (r.revisionCount ? ' · แก้ไขมาแล้ว ' + r.revisionCount + ' ครั้ง' : '') + '</p>' +
@@ -626,6 +627,7 @@ var SAMPLE_VENDORS = [
         aiData = {
           confirmedAmount: revision.data.confirmedAmount, confirmedDate: revision.data.confirmedDate,
           confirmedCategory: revision.data.confirmedCategory, confirmedVendorName: revision.data.confirmedVendorName,
+          confirmedItemSummary: revision.data.confirmedItemSummary || null,
         };
         aiModeNote = "ฉบับแก้ไข: เพิ่ม " + files.length + " ไฟล์ ตรวจรวมกับไฟล์เดิม ใช้ยอดเงิน วันที่ หมวด และร้านค้าของใบเดิม";
       } else if (aiReady && (primaryImageFile || primaryOcrText)) {
@@ -682,6 +684,8 @@ var SAMPLE_VENDORS = [
       }
       var confirmedCategory = aiData.confirmedCategory || "";
       var confirmedVendorName = aiData.confirmedVendorName || "";
+      // ชื่อรายการที่ซื้อ (ชื่อที่แสดงของใบเสร็จ) — มีเฉพาะเมื่อ AI อ่าน หรือฉบับแก้ไขใช้ของเดิม
+      var confirmedItemSummary = aiData.confirmedItemSummary || null;
 
       // 3) เดาประเภทเอกสารของทุกไฟล์ที่แนบ + เช็คความครบของเอกสารประกอบแบบอัตโนมัติ (js/receipt-pipeline.js
       // — โมดูลเดียวกับที่ batch runner ใน research/batch/ ใช้ เพื่อไม่ให้ตรรกะสองที่เพี้ยนไปจากกัน)
@@ -756,6 +760,7 @@ var SAMPLE_VENDORS = [
         multiReceiptChoice: multiReceiptChoices.length ? multiReceiptChoices : null,
         confirmedCategory: confirmedCategory,
         confirmedVendorName: confirmedVendorName,
+        confirmedItemSummary: confirmedItemSummary,
         status: finalStatus,
         aiExplanation: finalExplanation,
         verdictMode: VERDICT_MODE,
@@ -875,7 +880,7 @@ var SAMPLE_VENDORS = [
       }
       return {
         receiptId: receiptRef.id,
-        values: { confirmedAmount: confirmedAmount, confirmedDate: confirmedDate, confirmedCategory: confirmedCategory, confirmedVendorName: confirmedVendorName },
+        values: { confirmedAmount: confirmedAmount, confirmedDate: confirmedDate, confirmedCategory: confirmedCategory, confirmedVendorName: confirmedVendorName, confirmedItemSummary: confirmedItemSummary },
         checkResult: { status: finalStatus, aiExplanation: finalExplanation },
         projectName: projectName, aiModeNote: aiModeNote, classification: classification, usedRealAi: usedRealAi,
       };
@@ -916,7 +921,7 @@ var SAMPLE_VENDORS = [
     var html = "";
     if (results.length > 1) {
       html += '<div class="banner banner--info"><p class="text-body">ไฟล์ที่อัปโหลดมีใบเสร็จ ' + results.length + ' ใบ ระบบแยกเป็นใบเสร็จละรายการให้แล้ว' +
-        (saved.length ? ': ' + saved.map(function (r) { return esc(r.receiptId) + " " + esc(formatCurrency(r.values.confirmedAmount)) + " (" + esc(r.checkResult.status) + ")"; }).join(", ") : "") +
+        (saved.length ? ': ' + saved.map(function (r) { return esc(r.receiptId) + (r.values.confirmedItemSummary ? " " + esc(r.values.confirmedItemSummary) : "") + " " + esc(formatCurrency(r.values.confirmedAmount)) + " (" + esc(r.checkResult.status) + ")"; }).join(", ") : "") +
         '</p></div>';
     }
     if (skipped.length) {
@@ -947,6 +952,7 @@ var SAMPLE_VENDORS = [
         '<div class="receipt-card">' +
           '<div class="receipt-card__thumb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>' +
           '<div class="receipt-card__body">' +
+            (values.confirmedItemSummary ? '<div class="receipt-card__title">' + esc(values.confirmedItemSummary) + '</div>' : '') +
             '<div class="receipt-card__amount">' + esc(formatCurrency(values.confirmedAmount)) + '</div>' +
             '<div class="receipt-card__meta">' + esc(projectName) + ' · ' + esc(values.confirmedDate) + ' · ' + esc(values.confirmedCategory) + ' · ' + esc(values.confirmedVendorName) + '</div>' +
             (usedRealAi ? '<div class="chip-status chip-status--pass" style="margin-top:6px;">AI suggestion</div>' : '') +

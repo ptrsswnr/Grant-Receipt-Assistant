@@ -831,6 +831,8 @@ input[disabled], select[disabled] { opacity: 0.5; }
 .receipt-card__body { flex: 1 1 auto; min-width: 0; }
 .receipt-card__amount { font-size: 22px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; color: var(--color-text); }
 .receipt-card__meta { color: var(--color-text-2); font-size: 15px; line-height: 1.55; margin-top: 2px; }
+.receipt-card__title { font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--color-text); margin-bottom: 2px; overflow-wrap: anywhere; }
+.receipt-card__id { font-size: 14px; font-weight: 400; color: var(--color-text-2); white-space: nowrap; }
 .receipt-card__status { flex: 0 0 auto; }
 
 @media (max-width: 560px) {
@@ -1030,6 +1032,7 @@ footer.page-footer {
 .line-receipts { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .line-receipts > li + li { border-top: 1px solid var(--color-divider); padding-top: 12px; }
 .line-receipt__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.line-receipt__title { flex-basis: 100%; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .line-receipt__amount { font-weight: 700; font-variant-numeric: tabular-nums; }
 .line-receipt__head .chip-status { font-size: 14px; padding: 3px 10px 3px 8px; }
 .line-receipt__advice { margin-top: 6px; }

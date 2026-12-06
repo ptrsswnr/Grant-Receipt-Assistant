@@ -145,7 +145,7 @@
           '<td>' + esc(r.projectName) + '</td>' +
           '<td>' + esc(r.fundSourceName) + '</td>' +
           '<td>' + esc(receipt.confirmedCategory) + '</td>' +
-          '<td>' + esc(receipt.confirmedVendorName) + '</td>' +
+          '<td>' + esc(receipt.confirmedVendorName) + (receipt.confirmedItemSummary ? '<br><span class="text-tiny">' + esc(receipt.confirmedItemSummary) + '</span>' : '') + '</td>' +
           '<td>' + esc(formatCurrency(receipt.confirmedAmount)) + '</td>' +
           '<td><span class="chip-status ' + chipClass + '">' + esc(receipt.status || "ไม่ทราบสถานะ") + '</span></td>' +
           '<td>' + (r.fileCount > 0 ? r.fileCount + " ไฟล์" : "-") + '</td>' +

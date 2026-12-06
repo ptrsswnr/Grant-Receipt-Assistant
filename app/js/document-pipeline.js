@@ -19,7 +19,7 @@
   else root.DocumentPipeline = api;
 })(typeof self !== "undefined" ? self : this, function () {
   // เพิ่มเลขนี้ทุกครั้งที่แก้ prompt ของการแยก/ดึงฟิลด์/จัดกลุ่ม (prompt ตัดสินผลมีเลขของตัวเองใน llm-verdict.js)
-  var PROMPT_VERSION = "1.2.0";
+  var PROMPT_VERSION = "1.3.0";
 
   // ข้อความ OCR ที่ส่งมาถูกปิดข้อมูลส่วนบุคคลแล้ว (js/pii-mask.js) — prompt 1.1.0 บอก LLM ว่าป้ายหมายถึงอะไร
   function piiNote() {
@@ -140,6 +140,19 @@
 
   // ─── ขั้นที่ 3: ดึงฟิลด์ ───
 
+  // ชื่อรายการที่ซื้อ — ข้อความ prompt และการทำความสะอาดชุดเดียวกับ receipt-pipeline.js (ใบเสร็จอัปโหลดทีละใบ)
+  var ITEM_SUMMARY_PROMPT =
+    "itemSummary คือชื่อสั้นๆ ว่าจ่ายเงินซื้อหรือจ่ายค่าอะไร ไม่เกิน 60 ตัวอักษร เช่น \"หมึกพิมพ์ HP 2 กล่อง, แผ่น CD 1 แพ็ค\" " +
+    "หรือ \"ค่าตอบแทนอาสาสมัคร 2 คน\" ถ้ามีหลายรายการให้เขียนเฉพาะรายการหลัก 1–3 รายการ " +
+    "ห้ามใส่ชื่อบุคคล เลขประจำตัว หรือข้อความในวงเล็บเหลี่ยม [...] ที่ระบบปิดไว้ ถ้าอ่านไม่ได้ให้ตอบ null";
+
+  function cleanItemSummary(value) {
+    if (value == null) return null;
+    var s = String(value).replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").replace(/^[\s,·\-]+|[\s,·\-]+$/g, "");
+    if (!s || /^null$/i.test(s)) return null;
+    return s.length > 80 ? s.slice(0, 79) + "…" : s;
+  }
+
   function cleanReceiptFields(obj, categories) {
     obj = obj || {};
     var amount = typeof obj.amount === "number" ? obj.amount : parseFloat(String(obj.amount == null ? "" : obj.amount).replace(/[,\s฿]/g, ""));
@@ -147,6 +160,7 @@
       amount: isFinite(amount) && amount > 0 ? amount : null,
       date: /^\d{4}-\d{2}-\d{2}$/.test(obj.date || "") ? obj.date : null,
       vendorName: obj.vendorName ? String(obj.vendorName) : null,
+      itemSummary: cleanItemSummary(obj.itemSummary),
       category: categories.indexOf(obj.category) !== -1 ? obj.category : null,
     };
   }
@@ -175,7 +189,8 @@
         "OCR มักแยกบาทกับสตางค์เป็นคนละบรรทัด เช่น \"100\" แล้ว \"00\" หมายถึง 100.00 ไม่ใช่ 10000 — ตรวจกับจำนวนเงินตัวอักษรถ้ามี; วันที่ต้องเป็นวันที่ของเอกสารนี้ ห้ามใช้วันเกิด/วันออกบัตร/วันบัตรหมดอายุจากสำเนาบัตรประชาชน",
         "หมวดค่าใช้จ่ายต้องเป็นหนึ่งในรายการนี้เท่านั้น หรือ null:",
         categories.join(", "),
-        "ตอบเป็น JSON เท่านั้น: {\"amount\": <ตัวเลข|null>, \"date\": \"YYYY-MM-DD\"|null, \"vendorName\": \"...\"|null, \"category\": \"...\"|null}",
+        ITEM_SUMMARY_PROMPT,
+        "ตอบเป็น JSON เท่านั้น: {\"amount\": <ตัวเลข|null>, \"date\": \"YYYY-MM-DD\"|null, \"vendorName\": \"...\"|null, \"category\": \"...\"|null, \"itemSummary\": \"...\"|null}",
       ]).join("\n");
     }
     var required = (docType && docType.requiredFields) || [];
@@ -199,7 +214,7 @@
         // OCR ที่เตรียมไว้ล่วงหน้า (batch) อาจมีแต่ข้อความ ไม่มีรายบรรทัด — แยกบรรทัดจากข้อความแทน
         var lineList = lines && lines.length ? lines : String(text || "").split("\n").map(function (t) { return { text: t }; });
         var f = deps.OcrClient ? deps.OcrClient.extractFields({ lines: lineList, text: text }) : {};
-        out.receipt = { amount: f.amount || null, date: f.date || null, vendorName: f.vendorName || null, category: null };
+        out.receipt = { amount: f.amount || null, date: f.date || null, vendorName: f.vendorName || null, itemSummary: null, category: null };
       } else {
         out.fields = cleanRequiredFields({}, required);
       }
@@ -353,7 +368,7 @@
     }
     var decided = deps.ReceiptPipeline.decideVerdict(ctx.verdictMode, ruleCheck, llm, deps.RuleEngine.STATUS);
     return {
-      category: category, amount: amount, date: r.date || "", vendorName: r.vendorName || "",
+      category: category, amount: amount, date: r.date || "", vendorName: r.vendorName || "", itemSummary: r.itemSummary || null,
       evidence: evidence, budgetLineId: ruleCheck.budgetLineId || null,
       ruleCheck: ruleCheck, llmVerdict: llm, status: decided.status, explanation: decided.explanation,
     };

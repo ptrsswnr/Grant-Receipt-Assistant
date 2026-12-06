@@ -176,6 +176,7 @@
       confirmedAmount: typeof r.confirmedAmount === "number" ? r.confirmedAmount : null,
       confirmedDate: r.confirmedDate || null, confirmedCategory: r.confirmedCategory || null,
       confirmedVendorName: r.confirmedVendorName || null,
+      confirmedItemSummary: r.confirmedItemSummary || null,
       confirmedAttestations: r.confirmedAttestations || null,
       providedDocumentTypeIds: r.providedDocumentTypeIds || null,
       ocrRaw: (r.ocrRaw || []).map(function (f) { return { fileName: f.fileName || "", text: f.text || "" }; }),
@@ -183,7 +184,27 @@
     };
   }
 
+  // ─── ชื่อรายการที่ซื้อ (ชื่อที่แสดงของใบเสร็จ, 2026-12-06) ───
+  // เลขเอกสาร receiptNNN ยังเป็นตัวระบุใบเสร็จเหมือนเดิม ชื่อนี้ใช้แสดงผลเท่านั้น ไม่มีผลต่อการตรวจ
+  var ITEM_SUMMARY_PROMPT =
+    "itemSummary คือชื่อสั้นๆ ว่าจ่ายเงินซื้อหรือจ่ายค่าอะไร ไม่เกิน 60 ตัวอักษร เช่น \"หมึกพิมพ์ HP 2 กล่อง, แผ่น CD 1 แพ็ค\" " +
+    "หรือ \"ค่าตอบแทนอาสาสมัคร 2 คน\" ถ้ามีหลายรายการให้เขียนเฉพาะรายการหลัก 1–3 รายการ " +
+    "ห้ามใส่ชื่อบุคคล เลขประจำตัว หรือข้อความในวงเล็บเหลี่ยม [...] ที่ระบบปิดไว้ ถ้าอ่านไม่ได้ให้ตอบ null";
+
+  function cleanItemSummary(value) {
+    if (value == null) return null;
+    var s = String(value).replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").replace(/^[\s,·\-]+|[\s,·\-]+$/g, "");
+    if (!s || /^null$/i.test(s)) return null;
+    return s.length > 80 ? s.slice(0, 79) + "…" : s;
+  }
+
+  // หัวข้อของใบเสร็จบนหน้าจอ: ชื่อรายการถ้ามี ไม่งั้นใช้เลขใบเสร็จ (ใบเก่าที่ยังไม่มีชื่อรายการ)
+  function receiptTitle(r, receiptId) {
+    return (r && r.confirmedItemSummary) || receiptId || "ใบเสร็จ";
+  }
+
   return {
+    ITEM_SUMMARY_PROMPT: ITEM_SUMMARY_PROMPT, cleanItemSummary: cleanItemSummary, receiptTitle: receiptTitle,
     classifyAttachedFiles: classifyAttachedFiles, buildEvidence: buildEvidence, taxInvoiceText: taxInvoiceText, decideVerdict: decideVerdict,
     issueLabel: issueLabel, referenceNames: referenceNames, humanizeAdvice: humanizeAdvice,
     isRevisable: isRevisable, revisionInputs: revisionInputs, revisionSnapshot: revisionSnapshot,
