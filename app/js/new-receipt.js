@@ -358,7 +358,7 @@ var SAMPLE_VENDORS = [
     function keepOnly(index, amount) {
       var kept = window.OcrClient.keepReceiptPages(ocrNew[index].ocrResult, amount);
       return ocrNew.map(function (f, i) {
-        return i === index ? Object.assign({}, f, { ocrResult: kept, text: window.OcrClient.textForAi(kept), lines: kept.lines || [] }) : f;
+        return i === index ? Object.assign({}, f, { ocrResult: kept, text: window.OcrClient.textWithPages(kept), lines: kept.lines || [] }) : f;
       });
     }
     function partFor(m, amount, method, label) {
@@ -413,7 +413,7 @@ var SAMPLE_VENDORS = [
       }
       var kept = window.OcrClient.keepReceiptPages(current[m.index].ocrResult, pick);
       current = current.map(function (f, i) {
-        return i === m.index ? Object.assign({}, f, { ocrResult: kept, text: window.OcrClient.textForAi(kept), lines: kept.lines || [] }) : f;
+        return i === m.index ? Object.assign({}, f, { ocrResult: kept, text: window.OcrClient.textWithPages(kept), lines: kept.lines || [] }) : f;
       });
       if (chosenAmount === null) chosenAmount = pick;
     }
@@ -516,7 +516,7 @@ var SAMPLE_VENDORS = [
       try {
         var rawResult = await window.OcrClient.read(files[i]);
         var ocrResult = window.PiiMask.maskOcrResult(rawResult, maskSession);
-        results.push({ fileName: files[i].name, text: window.OcrClient.textForAi(ocrResult), lines: ocrResult.lines || [], ocrResult: ocrResult });
+        results.push({ fileName: files[i].name, text: window.OcrClient.textWithPages(ocrResult), lines: ocrResult.lines || [], ocrResult: ocrResult });
       } catch (err) {
         console.warn("OCR ในเครื่องอ่านไม่สำเร็จ", files[i].name, err);
         results.push({ fileName: files[i].name, text: "", lines: [], ocrResult: null });

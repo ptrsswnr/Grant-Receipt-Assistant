@@ -51,7 +51,7 @@ async function ocrOneFile(fileDef, caseDir, OcrClient, maskSession) {
     const buffer = fs.readFileSync(filePath);
     buffer.type = MIME_BY_EXT[extensionOf(fileDef.fileName)] || "application/octet-stream";
     const ocrResult = PiiMask.maskOcrResult(await OcrClient.read(buffer), maskSession);
-    return { fileName: fileDef.fileName, text: OcrClient.textForAi(ocrResult), lines: ocrResult.lines || [], ocrSkipped: false, error: null };
+    return { fileName: fileDef.fileName, text: OcrClient.textWithPages(ocrResult), lines: ocrResult.lines || [], ocrSkipped: false, error: null };
   } catch (err) {
     return { fileName: fileDef.fileName, text: "", lines: [], ocrSkipped: false, error: err.message };
   }

@@ -211,6 +211,17 @@
     }).join("\n");
   }
 
+  // ข้อความที่ส่งให้ AI พร้อมตัวคั่นหน้า (2026-12-07): ไฟล์หลายหน้าใส่ "--- หน้า N ---" ก่อนแต่ละหน้า
+  // ระบบใส่เองจากผล OCR (server อ่านทีละหน้าอยู่แล้ว) ผู้ใช้ไม่ต้องทำอะไร — ให้คำแนะนำบอกได้ว่าต้องแก้หน้าไหน
+  // เลขหน้าเป็นเลขหน้าจริงของไฟล์ แม้หลังตัดหน้าของใบเสร็จอื่นออก (keepReceiptPages เก็บ page เดิมไว้)
+  function textWithPages(ocrResult) {
+    var pages = (ocrResult && ocrResult.pages) || [];
+    if (pages.length < 2) return textForAi(ocrResult || {});
+    return pages.map(function (p, i) {
+      return "--- หน้า " + (p.page || i + 1) + " ---\n" + textForAi({ lines: p.lines || [] });
+    }).join("\n");
+  }
+
   // ผล OCR → รายหน้า [{ page, text, lines }] — PDF ได้ทุกหน้าจาก server (ฟิลด์ pages), รูปภาพเป็น 1 หน้า
   // text ของแต่ละหน้าบอกบรรทัดที่ OCR ไม่มั่นใจไว้ด้วย (textForAi) เหมือนข้อความที่ส่งให้ AI ในการอัปโหลดใบเดียว
   function pagesOf(ocrResult, firstPage) {
@@ -222,6 +233,6 @@
     });
   }
 
-  return { endpoint: endpoint, isAvailable: isAvailable, read: read, extractFields: extractFields, textForAi: textForAi, pagesOf: pagesOf,
+  return { endpoint: endpoint, isAvailable: isAvailable, read: read, extractFields: extractFields, textForAi: textForAi, textWithPages: textWithPages, pagesOf: pagesOf,
     grandTotals: grandTotals, receiptTotals: receiptTotals, keepReceiptPages: keepReceiptPages, keepReceiptSegments: keepReceiptSegments };
 });

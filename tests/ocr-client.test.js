@@ -98,3 +98,11 @@ test("the next receipt's company header above its heading goes with that receipt
   assert.deepEqual(OC.keepReceiptSegments(lines, 5575), lines.slice(0, 4));
   assert.deepEqual(OC.keepReceiptSegments(lines, 5080), lines.slice(4));
 });
+
+test("textWithPages marks each page of a multi-page result with its real page number", () => {
+  const OC = require("../app/js/ocr-client.js");
+  const r = { pages: [{ page: 1, lines: [{ text: "ใบสำคัญรับเงิน (วจ.6)", confidence: 0.99 }] }, { page: 3, lines: [{ text: "สำเนาบัตร", confidence: 0.5 }] }] };
+  const t = OC.textWithPages(r);
+  assert.match(t, /^--- หน้า 1 ---\nใบสำคัญรับเงิน \(วจ\.6\)\n--- หน้า 3 ---\nสำเนาบัตร  \(OCR ไม่มั่นใจ 50%\)$/);
+  assert.equal(OC.textWithPages({ lines: [{ text: "หน้าเดียว", confidence: 1 }] }), "หน้าเดียว");
+});
