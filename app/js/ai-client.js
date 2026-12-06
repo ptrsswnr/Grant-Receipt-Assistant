@@ -47,7 +47,7 @@
       maxTokens: raw.maxTokens || ANTHROPIC_MAX_TOKENS,
     };
     if (!cfg.endpoint || !cfg.model) return null;
-    if (cfg.needsKey && (!cfg.apiKey || /your-key-here/.test(cfg.apiKey))) return null;
+    if (cfg.needsKey && (!cfg.apiKey || /your-key-here|วางคีย์/.test(cfg.apiKey))) return null;
     return cfg;
   }
 
