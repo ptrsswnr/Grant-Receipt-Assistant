@@ -213,6 +213,6 @@
   return {
     keywordsFor: keywordsFor, normalize: normalize, consonantSkeleton: consonantSkeleton,
     classifyDocument: classifyDocument, classifyDocuments: classifyDocuments, headingType: headingType,
-    detectAttestations: detectAttestations,
+    detectAttestations: detectAttestations, stampInText: stampInText,
   };
 });

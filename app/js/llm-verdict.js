@@ -12,10 +12,16 @@
   else root.LlmVerdict = api;
 })(typeof self !== "undefined" ? self : this, function (root) {
   // เพิ่มเลขนี้ทุกครั้งที่แก้ข้อความ prompt — บันทึกไว้กับทุกผลตรวจ เพื่อย้อนดูว่าผลแต่ละใบมาจาก prompt เวอร์ชันไหน
-  var PROMPT_VERSION = "1.9.3";
+  var PROMPT_VERSION = "1.9.4";
 
   // เลขผู้เสียภาษีของมหาวิทยาลัย — ค่าเดียวกับ RuleEngine.UNIVERSITY_TAX_ID (ใส่ตรงนี้ด้วยเพื่อให้ prompt สร้างได้แม้ไม่มี rule engine)
   var UNIVERSITY_TAX_ID = "0994000209983";
+
+  // ตัวจับตราประทับแบบทน OCR เพี้ยนของ document-classifier.js (ชุดเดียวกับที่ rule engine ใช้หาตรา)
+  function classifier() {
+    if (root && root.DocumentClassifier) return root.DocumentClassifier;
+    try { return typeof require === "function" ? require("./document-classifier.js") : null; } catch (e) { return null; }
+  }
 
   function ruleEngine() {
     if (root && root.RuleEngine) return root.RuleEngine;
@@ -393,8 +399,10 @@
   }
   function guardAttestationEvidence(check, attestations) {
     if (!check || !attestations.length) return { check: check, rejected: [] };
+    var DC = classifier();
     var defs = attestations.map(function (a) {
-      return { text: a.text, skeletons: attestationKeywords(a.text).map(consonantSkeleton).filter(Boolean) };
+      var keywords = attestationKeywords(a.text);
+      return { text: a.text, keywords: keywords, skeletons: keywords.map(consonantSkeleton).filter(Boolean) };
     }).filter(function (d) { return d.skeletons.length; });
     var kept = [], rejected = [], missing = check.missing.slice();
     check.found.forEach(function (f) {
@@ -405,6 +413,9 @@
       if (!def) { kept.push(f); return; }
       var quoteSk = consonantSkeleton(f.quote);
       if (def.skeletons.some(function (s) { return quoteSk.indexOf(s) !== -1; })) { kept.push(f); return; }
+      // 1.9.4: quote ที่ OCR อ่านคำสั้นเพี้ยน (เช่น "จ่ายมล้อ") — ยอมรับด้วยเกณฑ์เดียวกับตัวจับตราของ rule engine
+      // (บรรทัดสั้นที่ยืนเดี่ยว ระยะแก้ไขไม่เกินเกณฑ์) เดิมการ์ดเข้มกว่า rule engine จึงตัดคำตอบที่ถูกของโมเดลทิ้ง
+      if (DC && DC.stampInText && def.keywords.some(function (k) { return DC.stampInText(f.quote || "", k); })) { kept.push(f); return; }
       rejected.push(f);
       if (missing.indexOf(f.name) === -1) missing.push(f.name);
     });

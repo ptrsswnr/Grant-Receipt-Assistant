@@ -250,3 +250,19 @@ test("card dates next to an already-masked birth line are masked on re-mask too 
   assert.equal(out[3], T.cardDate);
   assert.equal(out.filter((l) => l.startsWith("[สรุปสำเนาบัตร")).length, 1);
 });
+
+test("1.4.0: card expiry is read after the expiry label even when the issue date shares the line", () => {
+  const s = PiiMask.createSession();
+  const out = PiiMask.maskText("สำเนาบัตรประจำตัวประชาชน\nบัตรประจำตัวประชาชน\nเลขประจำตัวประชาชน 1234567890123\nชื่อตัวและชื่อสกุล นายสมมติ ทดลอง\nเกิดวันที่ 1 ม.ค. 2530\nวันออกบัตร 1 ม.ค. 2566 วันบัตรหมดอายุ 1 ม.ค. 2574\nสำเนาถูกต้อง", s);
+  const text = typeof out === "string" ? out : out.text;
+  assert.match(text, /วันบัตรหมดอายุ: 2031-01-01/);
+});
+
+test("1.4.0: the card holder gets the same label as on the voucher when a role word follows the name", () => {
+  const s = PiiMask.createSession();
+  const v = PiiMask.maskText("ข้าพเจ้า นายสมมติ ผู้รับเงิน", s);
+  const c = PiiMask.maskText("สำเนาบัตรประจำตัวประชาชน\nเลขประจำตัวประชาชน 1234567890123\nชื่อตัวและชื่อสกุล นายสมมติ ผู้รับเงิน\nเกิดวันที่ 1 ม.ค. 2530\nวันบัตรหมดอายุ 1 ม.ค. 2574", s);
+  const vt = typeof v === "string" ? v : v.text, ct = typeof c === "string" ? c : c.text;
+  assert.match(vt, /นาย\[บุคคล-A\]/);
+  assert.match(ct, /ชื่อผู้ถือบัตร: นาย\[บุคคล-A\]/);
+});

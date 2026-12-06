@@ -17,7 +17,7 @@
   else root.PiiMask = api;
 })(typeof self !== "undefined" ? self : this, function () {
   // เพิ่มเลขนี้ทุกครั้งที่แก้กติกาการปิดข้อมูล — บันทึกไว้กับผล OCR ที่ปิดแล้ว
-  var VERSION = "1.3.0";
+  var VERSION = "1.4.0";
 
   var TH = "ก-๎";
   var TONES = /[่-์]/g;
@@ -216,10 +216,14 @@
   // วันบัตรหมดอายุ: บรรทัดที่มีคำว่าหมดอายุ (หรือบรรทัดถัดไป) — "ตลอดชีพ" สำหรับบัตรของผู้สูงอายุ
   function cardExpiry(lines) {
     for (var i = 0; i < lines.length; i++) {
-      if (!/หมดอายุ|expiry/i.test(stripTones(lines[i]))) continue;
-      var near = lines[i] + " " + (lines[i + 1] || "");
+      var line = stripTones(lines[i]);
+      var at = line.search(/หมดอายุ|expiry/i);
+      if (at === -1) continue;
+      // 1.4.0: อ่านเฉพาะข้อความหลังคำว่าหมดอายุ — บรรทัดเดียวกันอาจมีวันออกบัตรอยู่ก่อน (เคยถูกหยิบเป็นวันหมดอายุ)
+      var after = line.slice(at);
+      var near = after + " " + (lines[i + 1] || "");
       if (/ตลอดชีพ|life\s*long/i.test(near)) return "ตลอดชีพ";
-      var d = parseDate(lines[i]) || parseDate(lines[i + 1] || "");
+      var d = parseDate(after) || parseDate(lines[i + 1] || "");
       if (d) return d;
     }
     return null;
@@ -229,7 +233,10 @@
     for (var i = 0; i < lines.length; i++) {
       THAI_NAME.lastIndex = 0;
       var m = THAI_NAME.exec(lines[i]);
-      if (m && !NOT_A_NAME.test(m[2])) return m[1].trim() + personToken(session, m[2] + (m[3] || ""));
+      if (!m || NOT_A_NAME.test(m[2])) continue;
+      // 1.4.0: ตัดคำที่ไม่ใช่นามสกุลด้วยกฎเดียวกับ maskNames — ไม่งั้นคนเดียวกันได้ป้ายคนละตัวบนใบสำคัญกับบนบัตร
+      var last = m[3] && !NOT_A_SURNAME.test(m[3]) ? m[3] : "";
+      return m[1].trim() + personToken(session, m[2] + last);
     }
     return null;
   }
