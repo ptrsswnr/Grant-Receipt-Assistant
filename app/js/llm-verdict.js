@@ -12,7 +12,7 @@
   else root.LlmVerdict = api;
 })(typeof self !== "undefined" ? self : this, function (root) {
   // เพิ่มเลขนี้ทุกครั้งที่แก้ข้อความ prompt — บันทึกไว้กับทุกผลตรวจ เพื่อย้อนดูว่าผลแต่ละใบมาจาก prompt เวอร์ชันไหน
-  var PROMPT_VERSION = "1.9.4";
+  var PROMPT_VERSION = "1.10.0";
 
   // เลขผู้เสียภาษีของมหาวิทยาลัย — ค่าเดียวกับ RuleEngine.UNIVERSITY_TAX_ID (ใส่ตรงนี้ด้วยเพื่อให้ prompt สร้างได้แม้ไม่มี rule engine)
   var UNIVERSITY_TAX_ID = "0994000209983";
@@ -170,7 +170,10 @@
         (f.lineAfter > f.lineTotal ? " (เกินรายการ " + money(Math.round((f.lineAfter - f.lineTotal) * 100) / 100) + ")" : " (ไม่เกินรายการ)") +
         ", หมวดรวมใบนี้ " + money(f.groupAfter) + " จากที่ตั้งไว้ " + money(f.groupTotal) +
         (f.groupAfter > f.groupTotal ? " (เกินหมวด)" : " (ไม่เกินหมวด)") +
-        ", " + (f.groupAverages ? "หมวดนี้ถัวได้" : "หมวดนี้ถัวไม่ได้") + ", " + (f.lineAverages ? "รายการนี้ถัวได้" : "รายการนี้ห้ามถัว") : "";
+        ", " + (f.groupAverages ? "หมวดนี้ถัวได้" : "หมวดนี้ถัวไม่ได้") + ", " + (f.lineAverages ? "รายการนี้ถัวได้" : "รายการนี้ห้ามถัว") +
+        // 1.10.0: วงเงินตามอัตราระเบียบ × จำนวนในตัวคูณ (รอบ T: โมเดลไม่เคยได้ตัวเลขนี้ จึงปล่อยค่าที่พักเกินอัตราผ่าน)
+        (f.rateAllowance != null ? ", วงเงินตามอัตราระเบียบ " + f.rateCalc + " = " + money(f.rateAllowance) +
+          (f.lineAfter > f.rateAllowance ? " (รายการรวมใบนี้เกินวงเงินตามอัตรา)" : " (ไม่เกินวงเงินตามอัตรา)") : "") : "";
       lines.push("[" + l.id + "] " + (l.group ? l.group + " / " : "") + l.itemName +
         (l.multiplierText ? " (ตัวคูณ: " + l.multiplierText + ")" : "") +
         ": ตั้งไว้ " + money(l.total) + ", เบิกไปแล้ว " + money(spent) +
@@ -202,8 +205,12 @@
       "ข้อ 2 เพดานตามระเบียบ (cap_check) — เป็นคนละเรื่องกับข้อ 1: แม้ประมาณการจะถัวได้ ใบเสร็จก็ต้องไม่เกินเพดานต่อครั้งของระเบียบ",
       "  - หาระเบียบของหมวดค่าใช้จ่ายของใบนี้ ถ้าไม่มีระเบียบของหมวดนี้ → \"not_in_rules\"",
       "  - ต้องกรอก cap_check.result ทุกครั้ง ห้ามเป็น null",
+      "  - ตรวจยอดเงินก่อน: ถ้ายอดเงินของใบนี้เป็น 0 ติดลบ หรืออ่านไม่ได้ → \"invalid_amount\" (ไม่ผ่าน ต้องตรวจยอดเงินในใบเสร็จ)",
       "  - ถ้าเป็นเพดาน \"ต่อครั้ง\" (เพดานตามจริงหรือเหมาจ่ายที่ไม่มีหน่วย): ยอดใบเสร็จมากกว่าเพดาน → \"over\", ไม่เกิน → \"within\"",
-      "  - ถ้าเพดานมีหน่วย (ต่อคน ต่อมื้อ ต่อคืน ต่อวัน ต่อกม. ต่อชม.) หรือเป็น \"ไม่มีเพดานกลาง\" → \"not_applicable\" (ข้อ 1 ตรวจแทนแล้ว)",
+      "  - ถ้าเพดานมีหน่วย (ต่อคน ต่อมื้อ ต่อคืน ต่อวัน ต่อกม. ต่อชม.) หรือเป็นอัตราต่อหน่วย: ดูรายการในประมาณการที่เลือกในข้อ 1",
+      "    ถ้ารายการนั้นมี \"วงเงินตามอัตราระเบียบ\" (อัตรา × จำนวนในตัวคูณ ระบบคำนวณให้แล้ว ห้ามคำนวณเอง) → cap = วงเงินนั้น, amount = \"รายการรวมใบนี้\"",
+      "    แล้วใช้ผลที่ระบบระบุไว้: \"เกินวงเงินตามอัตรา\" → \"over\", \"ไม่เกินวงเงินตามอัตรา\" → \"within\"",
+      "    ถ้าไม่มีวงเงินตามอัตรา (ประมาณการไม่ได้ระบุจำนวนหน่วย) หรือเป็น \"ไม่มีเพดานกลาง\" → \"not_applicable\"",
       "    หน่วยที่มีคำว่าคนอยู่ด้วย เช่น \"บาท ต่อ คน/ครั้ง\" ถือว่ามีหน่วย → \"not_applicable\" ห้ามเทียบยอดรวมของทั้งใบกับเพดานต่อคน (ใบเดียวอาจจ่ายหลายคน)",
       "ข้อ 3 เอกสารแนบ (documents_check):",
       "  - required = เอกสารบังคับตาม \"ชุดเอกสารของหมวดนี้\" ด้านบนเท่านั้น (ข้อที่มีหลายแบบ นับเป็นหนึ่งรายการ) ห้ามเพิ่มเอกสารอื่น",
@@ -234,10 +241,10 @@
       "  - วิธีตรวจ: ค้นตัวเลข " + UNIVERSITY_TAX_ID + " ในข้อความ OCR ทุกบรรทัดของใบกำกับภาษี มักอยู่ในส่วนลูกค้า ใกล้คำว่า รหัสลูกค้า / Customer / TAX ID (OCR อาจอ่าน TAX ID เป็น TAX TD และตัวเลขอาจเพี้ยน หาย หรือเกินมา 1–2 หลัก เช่น 099400209983 นับว่าเป็นเลขนี้)",
       "  - เลขผู้เสียภาษีของผู้ขาย (ร้านค้า/บริษัท) เป็นเลขอื่นเสมอ ไม่เกี่ยวกับข้อนี้ — ห้ามใช้เลขของผู้ขายเป็น quote และห้ามสรุปว่าไม่พบเพราะเห็นเลขของผู้ขาย",
       "  - quote = บรรทัด OCR ที่มีเลข " + UNIVERSITY_TAX_ID + " (คัดลอกมาตรงๆ) พบ → \"match\"; ค้นครบทุกบรรทัดแล้วไม่มีเลขนี้เลย (ไม่มีเลขผู้ซื้อ หรือเลขผู้ซื้อเป็นเลขอื่น/[เลขประจำตัว 13 หลัก]) → \"not_found\"",
-      "ตัดสิน: verdict = \"pass\" ก็ต่อเมื่อ ข้อ 1 เป็น within หรือ averaged, ข้อ 2 เป็น within หรือ not_applicable, ข้อ 3 และข้อ 4 เป็น complete, ข้อ 5 ไม่ใช่ mismatch, ข้อ 6 ไม่ใช่ outside และข้อ 7 ไม่ใช่ not_found",
+      "ตัดสิน: verdict = \"pass\" ก็ต่อเมื่อ ข้อ 1 เป็น within หรือ averaged, ข้อ 2 เป็น within หรือ not_applicable (ไม่ใช่ over, not_in_rules หรือ invalid_amount), ข้อ 3 และข้อ 4 เป็น complete, ข้อ 5 ไม่ใช่ mismatch, ข้อ 6 ไม่ใช่ outside และข้อ 7 ไม่ใช่ not_found",
       "ข้อใดไม่ผ่าน → verdict = \"fail\" และเขียน issues ข้อละหนึ่งรายการต่อทุกข้อที่ไม่ผ่าน (ห้ามเขียนว่าเกินประมาณการเมื่อข้อ 1 เป็น averaged)",
       "issues: type ใช้ชื่อข้อที่ไม่ผ่าน (budget_check, cap_check, documents_check, attestations_check, project_check, period_check, buyer_tax_check)",
-      "recommendation: บอกวิธีแก้ตามระเบียบเท่านั้น (แนบเอกสาร/ขอประทับตราที่ขาด, ยอดเกินเพดานให้เบิกไม่เกินเพดานหรือชี้แจงขออนุมัติ, ชื่อโครงการไม่ตรงให้ตรวจว่าอัปโหลดถูกโครงการหรือขอให้ผู้ขายแก้ชื่อผู้ซื้อ, นอกระยะเวลาสัญญาให้ตรวจวันที่ในใบเสร็จ เพราะเบิกได้เฉพาะค่าใช้จ่ายในระยะเวลาสัญญา, ไม่พบเลขผู้เสียภาษีของมหาวิทยาลัยให้ขอใบกำกับภาษีใหม่ในนามมหาวิทยาลัย)",
+      "recommendation: บอกวิธีแก้ตามระเบียบเท่านั้น (แนบเอกสาร/ขอประทับตราที่ขาด, ยอดเกินเพดานหรือเกินวงเงินตามอัตราให้เบิกไม่เกินเพดานหรือชี้แจงขออนุมัติ, ยอดเงินเป็น 0 หรืออ่านไม่ได้ให้ตรวจยอดในใบเสร็จ, ชื่อโครงการไม่ตรงให้ตรวจว่าอัปโหลดถูกโครงการหรือขอให้ผู้ขายแก้ชื่อผู้ซื้อ, นอกระยะเวลาสัญญาให้ตรวจวันที่ในใบเสร็จ เพราะเบิกได้เฉพาะค่าใช้จ่ายในระยะเวลาสัญญา, ไม่พบเลขผู้เสียภาษีของมหาวิทยาลัยให้ขอใบกำกับภาษีใหม่ในนามมหาวิทยาลัย)",
       "  ห้ามแนะนำให้เปลี่ยนหมวดค่าใช้จ่ายเพื่อเลี่ยงเพดาน — หมวดต้องตรงกับสิ่งที่ซื้อจริง",
     ].join("\n");
   }
@@ -284,7 +291,7 @@
         '"group_total_after": <ตัวเลข|null>, "group_budget": <ตัวเลข|null>, "averaging_allowed": true หรือ false, ' +
         '"result": "within" หรือ "averaged" หรือ "over" หรือ "not_in_estimate"}, ' +
         '"cap_check": {"rule_ref": "<รหัสระเบียบ หรือ null>", "cap": <ตัวเลข|null>, "unit": "<หน่วยของเพดาน หรือ null>", "amount": <ตัวเลข|null>, ' +
-        '"result": "within" หรือ "over" หรือ "not_applicable" หรือ "not_in_rules"}, ' +
+        '"result": "within" หรือ "over" หรือ "not_applicable" หรือ "not_in_rules" หรือ "invalid_amount"}, ' +
         '"documents_check": {"required": ["<ชื่อเอกสาร>"], "found": [{"name": "<ชื่อเอกสาร>", "quote": "<ข้อความ OCR>"}], "missing": ["<ชื่อเอกสาร>"], "result": "complete" หรือ "missing"}, ' +
         '"attestations_check": {"required": ["<ตรา>"], "found": [{"name": "<ตรา>", "quote": "<บรรทัด OCR>"}], "missing": ["<ตรา>"], "result": "complete" หรือ "missing"}, ' +
         '"project_check": {"quote": "<บรรทัด OCR ชื่อผู้ซื้อ/ชื่อโครงการ หรือ null>", "result": "match" หรือ "mismatch" หรือ "not_found"}, ' +
@@ -327,7 +334,7 @@
     return { quote: c.quote != null && c.quote !== "" ? String(c.quote) : null, result: BUYER_TAX_RESULTS.indexOf(c.result) !== -1 ? c.result : null };
   }
 
-  var CAP_RESULTS = ["within", "over", "not_applicable", "not_in_rules"];
+  var CAP_RESULTS = ["within", "over", "not_applicable", "not_in_rules", "invalid_amount"];
   var COMPLETENESS_RESULTS = ["complete", "missing"];
   function strList(v) {
     return Array.isArray(v) ? v.filter(function (x) { return x != null && x !== ""; }).map(String) : [];
@@ -364,7 +371,7 @@
   function failedChecks(checks) {
     var failed = [];
     if (checks.budget_check && (checks.budget_check.result === "over" || checks.budget_check.result === "not_in_estimate")) failed.push("budget_check");
-    if (checks.cap_check && (checks.cap_check.result === "over" || checks.cap_check.result === "not_in_rules")) failed.push("cap_check");
+    if (checks.cap_check && (checks.cap_check.result === "over" || checks.cap_check.result === "not_in_rules" || checks.cap_check.result === "invalid_amount")) failed.push("cap_check");
     if (checks.documents_check && checks.documents_check.result === "missing") failed.push("documents_check");
     if (checks.attestations_check && checks.attestations_check.result === "missing") failed.push("attestations_check");
     if (checks.project_check && checks.project_check.result === "mismatch") failed.push("project_check");
@@ -467,8 +474,10 @@
   // เทียบกับเพดาน 100 บาทต่อคน) — prompt สั่งว่ากรณีนี้ต้องเป็น not_applicable จึงเปลี่ยนตาม unit ที่โมเดลกรอกเอง
   // (ผลเดิมเก็บใน cap_rejected) ทางเดียวเหมือน guard อื่น ไม่ใช้ผล rule engine
   var PER_UNIT = /ต่อ\s*(คน|มื้อ|คืน|วัน|กม|กิโล|ชม|ชั่วโมง|หน่วย)|\/\s*(คน|มื้อ|คืน|วัน|กม|ชม)/;
-  function guardCapUnit(check) {
+  // rateFact: ตัวเลขที่ระบบคำนวณให้ของรายการที่โมเดลเลือกในข้อ 1 — ถ้ามีวงเงินตามอัตราและยอดสะสมเกินจริง "over" ถูกต้อง ไม่เปลี่ยน (1.10.0)
+  function guardCapUnit(check, rateFact) {
     if (!check || check.result !== "over" || !check.unit || !PER_UNIT.test(String(check.unit))) return { check: check, rejected: null };
+    if (rateFact && rateFact.rateAllowance != null && rateFact.lineAfter > rateFact.rateAllowance) return { check: check, rejected: null };
     var fixed = {};
     Object.keys(check).forEach(function (k) { fixed[k] = check[k]; });
     fixed.result = "not_applicable";
@@ -508,7 +517,11 @@
       checks.project_check = projectGuard.check;
       var periodGuard = guardPeriodEvidence(checks.period_check, extra && extra.contract);
       checks.period_check = periodGuard.check;
-      var capGuard = guardCapUnit(checks.cap_check);
+      var RE = ruleEngine();
+      var lineId = checks.budget_check && checks.budget_check.line_id;
+      var rateFact = RE && RE.budgetFacts && lineId && extra && extra.estimate
+        ? RE.budgetFacts(extra.estimate, ruleSet || {}, extra.amount).filter(function (f) { return f.id === lineId; })[0] : null;
+      var capGuard = guardCapUnit(checks.cap_check, rateFact);
       checks.cap_check = capGuard.check;
       var buyerGuard = guardBuyerTaxEvidence(checks.buyer_tax_check);
       checks.buyer_tax_check = buyerGuard.check;

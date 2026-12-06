@@ -394,6 +394,13 @@
   // เป็นข้อเท็จจริงเชิงตัวเลขเท่านั้น ไม่มีผลตัดสิน — LLM ยังต้องเลือกรายการและตัดสินเอง แค่ไม่ต้องบวกเลขเอง
   // (LLM รุ่นเล็กบวกยอดผิดและข้ามกติกาถัวเฉลี่ยบ่อย 2026-11-25)
   // คืน [{ id, lineTotal, lineAfter, groupName, groupTotal, groupAfter, groupAverages, lineAverages }]
+  function rateAllowanceOf(item, line) {
+    if (!item || item.rateAmount == null || !(typeof line.quantity === "number" && line.quantity > 0)) return null;
+    var perUnitCap = CAPPED_RATE_TYPES.indexOf(item.rateType) !== -1 && item.unit;
+    if (!perUnitCap && item.rateType !== "ต่อหน่วย") return null;
+    return Math.round(item.rateAmount * line.quantity * 100) / 100;
+  }
+
   function budgetFacts(estimate, ruleSet, amount) {
     if (!estimate || !estimate.length || typeof amount !== "number" || !isFinite(amount)) return [];
     var groups = {};
@@ -414,6 +421,9 @@
         groupAfter: g.spent + amount,
         groupAverages: groupAllowsAveraging(l.group || ""),
         lineAverages: !item || item.averaging,
+        // วงเงินตามอัตราระเบียบ × จำนวนหน่วยในตัวคูณ (เงื่อนไขเดียวกับ checkRateAllowance) — null ถ้าไม่ใช้กับรายการนี้
+        rateAllowance: rateAllowanceOf(item, l),
+        rateCalc: rateAllowanceOf(item, l) != null ? rateText(item) + " × " + l.quantity.toLocaleString("en-US") : null,
       };
     });
   }

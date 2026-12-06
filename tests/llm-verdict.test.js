@@ -82,7 +82,7 @@ test("prompt gives precomputed budget numbers per line and asks for a budget_che
     { id: "line020", group: "หมวดค่าใช้สอย", itemName: "ค่าแท็กซี่", total: 700, spentBefore: 0, ruleCategory: "ค่าแท็กซี่ (เดินทางปฏิบัติงาน)" },
   ];
   const prompt = buildPrompt("x", ruleSet, {}, { category: "ค่าวัสดุคอมพิวเตอร์", amount: 5210.28, estimate });
-  assert.equal(PROMPT_VERSION, "1.9.4");
+  assert.equal(PROMPT_VERSION, "1.10.0");
   // line011: 4,747.66 + 5,210.28 = 9,957.94 of 5,000 (over the line), group 9,957.94 of 10,000 (within)
   assert.match(prompt, /\[line011\][^\n]*รายการรวมใบนี้ 9,957\.94 บาท จากที่ตั้งไว้ 5,000 บาท \(เกินรายการ 4,957\.94 บาท\)[^\n]*หมวดรวมใบนี้ 9,957\.94 บาท จากที่ตั้งไว้ 10,000 บาท \(ไม่เกินหมวด\), หมวดนี้ถัวได้, รายการนี้ถัวได้/);
   assert.match(prompt, /\[line020\][^\n]*รายการนี้ห้ามถัว/);
@@ -329,4 +329,29 @@ test("a 'match' quoting a line that is not a project-name line becomes not_found
   assert.equal(r.project_check.result, "not_found");
   assert.equal(r.verdict, "pass");
   assert.ok(!r.issues.some((i) => i.type === "project_check"));
+});
+
+test("1.10.0: budget facts give the rate allowance and the prompt shows it; per-unit 'over' backed by it is kept", async () => {
+  const RE = require("../app/js/rule-engine.js");
+  const { evaluateWithLlm, buildPrompt } = require("../app/js/llm-verdict.js");
+  const ruleSet = { ruleItems: [{ id: "r1", categoryName: "ค่าที่พัก (โรงแรม)", rateType: "เพดานตามจริง", rateAmount: 1800, unit: "วัน", averaging: false }], evidenceChains: {} };
+  const estimate = [{ id: "line001", group: "หมวดค่าใช้สอย", itemName: "ค่าที่พัก (โรงแรม)", total: 20000, spentBefore: 0, ruleCategory: "ค่าที่พัก (โรงแรม)", quantity: 2 }];
+  const f = RE.budgetFacts(estimate, ruleSet, 5000)[0];
+  assert.equal(f.rateAllowance, 3600);
+  assert.match(buildPrompt("x", ruleSet, {}, { category: "ค่าที่พัก (โรงแรม)", amount: 5000, estimate }), /วงเงินตามอัตราระเบียบ .* = 3,600 บาท \(รายการรวมใบนี้เกินวงเงินตามอัตรา\)/);
+  const reply = { budget_check: { line_id: "line001", result: "within" }, cap_check: { cap: 3600, unit: "บาท ต่อ วัน", amount: 5000, result: "over" }, verdict: "fail", issues: [] };
+  const ai = { chat: async () => JSON.stringify(reply), extractJson: (t) => JSON.parse(t), modelName: () => "fake" };
+  const r = await evaluateWithLlm("x", ruleSet, {}, { category: "ค่าที่พัก (โรงแรม)", amount: 5000, estimate }, { aiClient: ai });
+  assert.equal(r.cap_check.result, "over");
+  assert.equal(r.cap_rejected, null);
+});
+
+test("1.10.0: cap_check 'invalid_amount' fails the verdict even when the model answered pass", async () => {
+  const { evaluateWithLlm } = require("../app/js/llm-verdict.js");
+  const reply = { cap_check: { amount: 0, result: "invalid_amount" }, verdict: "pass", issues: [] };
+  const ai = { chat: async () => JSON.stringify(reply), extractJson: (t) => JSON.parse(t), modelName: () => "fake" };
+  const r = await evaluateWithLlm("x", { ruleItems: [], evidenceChains: {} }, {}, { category: "ค่าวัสดุสำนักงาน", amount: 0 }, { aiClient: ai });
+  assert.equal(r.cap_check.result, "invalid_amount");
+  assert.equal(r.verdict, "fail");
+  assert.ok(r.failed_checks.includes("cap_check"));
 });
