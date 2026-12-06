@@ -1,0 +1,58 @@
+{
+  "fundSourceId": "fundsource002",
+  "projectName": "โครงการทดสอบระบบตรวจเอกสาร",
+  "contractStart": "2025-10-01",
+  "contractEnd": "2026-09-30",
+  "financeVerdict": "ผ่าน",
+  "category": "ค่าตอบแทนอาสาสมัคร/ผู้ให้ข้อมูล",
+  "amount": 200,
+  "date": "2026-05-14",
+  "note": "[L3] ค่าตอบแทน 2 คน คนละ 100.00 — จำลองปัญหา OCR แยกบาท/สตางค์ที่เคยเจอกับ receipt004 — เอกสารสมมติที่พิมพ์และเขียนด้วยลายมือ ไม่มีข้อมูลบุคคลจริง ห้ามรายงานเป็นผลวิจัย",
+  "estimate": [
+    {
+      "id": "line001",
+      "group": "หมวดค่าวัสดุ",
+      "itemName": "ค่าวัสดุสำนักงาน",
+      "multiplierText": "",
+      "total": 10000,
+      "spentBefore": 0,
+      "ruleCategory": "ค่าวัสดุสำนักงาน"
+    },
+    {
+      "id": "line002",
+      "group": "หมวดค่าตอบแทน",
+      "itemName": "ค่าตอบแทนอาสาสมัคร/ผู้ให้ข้อมูล",
+      "multiplierText": "100 บาท x 20 คน",
+      "unitPrice": 100,
+      "quantity": 20,
+      "total": 2000,
+      "spentBefore": 0,
+      "ruleCategory": "ค่าตอบแทนอาสาสมัคร/ผู้ให้ข้อมูล"
+    },
+    {
+      "id": "line003",
+      "group": "หมวดค่าใช้สอย",
+      "itemName": "ค่าเบี้ยเลี้ยงเดินทาง",
+      "multiplierText": "350 บาท x 9 วัน",
+      "unitPrice": 350,
+      "quantity": 9,
+      "total": 3150,
+      "spentBefore": 0,
+      "ruleCategory": "ค่าเบี้ยเลี้ยงเดินทาง"
+    }
+  ],
+  "files": [
+    {
+      "fileName": "01-vj6-person1.jpg",
+      "path": "01-vj6-person1.jpg"
+    },
+    {
+      "fileName": "02-vj6-person2.jpg",
+      "path": "02-vj6-person2.jpg"
+    },
+    {
+      "fileName": "03-id-stand-in.jpg",
+      "path": "03-id-stand-in.jpg"
+    }
+  ]
+}
