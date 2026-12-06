@@ -596,6 +596,7 @@ Both rule sets are **owner-scoped** locally (`request.auth.uid` must match the `
     - 0 other 13-digit numbers, phone numbers or titled names are left; the university tax ID is still present (14 occurrences).
     - A no-save re-check of receipt001–003 gave the same results.
   - The script was a one-off run in the browser; it is not in the repo. The raw text is gone for good.
+- **Names can be left unmasked (pii-mask 1.5.0, owner 2026-12-07):** `createSession(existingText, { maskNames })`, or in the browser `window.PRIVACY_CONFIG.maskNames === false`, sets `session.keepNames`; `maskNames()` then returns the line unchanged and the ID-card summary shows the holder's real name. Everything else (13-digit numbers, phones, accounts, emails, addresses, birth dates) is still masked. Reason: "[บุคคล-A]" in the advice left the owner unable to tell which person's document to fix. The owner uploads **only fictional names** while testing and will get EC before real documents. Only the owner's gitignored `ai-config.local.js` sets `maskNames: false`; `ai-config.example.js` and the Node batch runners keep masking. Receipts and import batches store `piiNamesMasked` (false = names were sent to the AI and stored in Firestore).
 - **Not done:**
   - Original files on Google Drive are still unmasked; option: black out OCR boxes before upload.
   - Names without a title or label, and English names on non-card pages without Mr./Mrs., are not caught.

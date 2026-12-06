@@ -266,3 +266,16 @@ test("1.4.0: the card holder gets the same label as on the voucher when a role w
   assert.match(vt, /นาย\[บุคคล-A\]/);
   assert.match(ct, /ชื่อผู้ถือบัตร: นาย\[บุคคล-A\]/);
 });
+
+test("1.5.0: maskNames false keeps people's names but still masks ID numbers, phones and birth dates", () => {
+  const s = PiiMask.createSession("", { maskNames: false });
+  const out = PiiMask.maskText("ข้าพเจ้า นายสมมติ ทดลอง โทร 081-234-5678\nเลขประจำตัวประชาชน 1234567890123", s);
+  const t = typeof out === "string" ? out : out.text;
+  assert.match(t, /นายสมมติ ทดลอง/);
+  assert.doesNotMatch(t, /บุคคล-/);
+  assert.match(t, /\[เบอร์โทร\]/);
+  assert.match(t, /\[เลขประจำตัว 13 หลัก\]/);
+  const card = PiiMask.maskText("สำเนาบัตรประจำตัวประชาชน\nเลขประจำตัวประชาชน 1234567890123\nชื่อตัวและชื่อสกุล นายสมมติ ทดลอง\nเกิดวันที่ 1 ม.ค. 2530\nวันบัตรหมดอายุ 1 ม.ค. 2574", s);
+  assert.match(typeof card === "string" ? card : card.text, /ชื่อผู้ถือบัตร: นายสมมติ ทดลอง/);
+  assert.equal(PiiMask.createSession().keepNames, false); // default still masks
+});

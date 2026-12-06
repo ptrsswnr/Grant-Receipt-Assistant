@@ -12,12 +12,12 @@
 // ใช้ได้ทั้งเบราว์เซอร์ (window.PiiMask) และ Node (require) — batch runner ใช้ตัวเดียวกัน
 // ─────────────────────────────────────────────────────────────
 (function (root, factory) {
-  var api = factory();
+  var api = factory(root);
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.PiiMask = api;
-})(typeof self !== "undefined" ? self : this, function () {
+})(typeof self !== "undefined" ? self : this, function (root) {
   // เพิ่มเลขนี้ทุกครั้งที่แก้กติกาการปิดข้อมูล — บันทึกไว้กับผล OCR ที่ปิดแล้ว
-  var VERSION = "1.4.0";
+  var VERSION = "1.5.0";
 
   var TH = "ก-๎";
   var TONES = /[่-์]/g;
@@ -59,12 +59,17 @@
 
   // session = ป้ายชื่อของเอกสารชุดเดียวกัน (ใบเสร็จหนึ่งใบ / ไฟล์นำเข้าหนึ่งไฟล์)
   // existingText: ข้อความที่ปิดไว้แล้วของชุดเดียวกัน (เช่นฉบับแก้ไข) — ป้ายใหม่ต่อจากป้ายเดิมที่มากที่สุด จะได้ไม่ซ้ำคนเดิม
-  function createSession(existingText) {
+  // opts.maskNames === false (หรือ window.PRIVACY_CONFIG.maskNames === false ในเบราว์เซอร์) = ไม่ปิดชื่อบุคคล (1.5.0)
+  // เจ้าของโครงการ 2026-12-07: ช่วงทดสอบอัปโหลดแต่เอกสารชื่อสมมติ และจะขอ EC ก่อนใช้เอกสารจริง — ให้ AI ระบุตัวคนในคำแนะนำได้
+  // ข้อมูลอื่น (เลข 13 หลัก เบอร์โทร บัญชี อีเมล ที่อยู่ วันเกิด) ยังปิดเสมอ
+  function createSession(existingText, opts) {
+    var cfg = (root && root.PRIVACY_CONFIG) || {};
+    var keepNames = opts && typeof opts.maskNames === "boolean" ? !opts.maskNames : cfg.maskNames === false;
     var count = 0;
     var re = /\[บุคคล-([A-Z]+)\]/g;
     var m;
     while ((m = re.exec(String(existingText || "")))) count = Math.max(count, labelIndex(m[1]) + 1);
-    return { names: {}, count: count };
+    return { names: {}, count: count, keepNames: keepNames };
   }
 
   function personToken(session, name) {
@@ -92,6 +97,7 @@
   var NOT_A_SURNAME = /^(ผู้|หัวหน้า|ตำแหน่ง|อาจารย์|เจ้าหน้าที่|ลงชื่อ|วันที่|โดย|และ|กับ|เป็น|ได้|ขอ|รับ|จ่าย)/;
 
   function maskNames(line, session) {
+    if (session && session.keepNames) return line;
     line = line.replace(THAI_NAME, function (all, title, first, last) {
       if (NOT_A_NAME.test(first)) return all;
       if (/อ\.\s*$/.test(title) && /^เมือง/.test(first)) return all; // "อ.เมือง" คืออำเภอ ไม่ใช่ชื่อคน
@@ -236,6 +242,7 @@
       if (!m || NOT_A_NAME.test(m[2])) continue;
       // 1.4.0: ตัดคำที่ไม่ใช่นามสกุลด้วยกฎเดียวกับ maskNames — ไม่งั้นคนเดียวกันได้ป้ายคนละตัวบนใบสำคัญกับบนบัตร
       var last = m[3] && !NOT_A_SURNAME.test(m[3]) ? m[3] : "";
+      if (session && session.keepNames) return m[1].trim() + m[2] + (last ? " " + last : "");
       return m[1].trim() + personToken(session, m[2] + last);
     }
     return null;

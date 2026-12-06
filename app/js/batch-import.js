@@ -179,7 +179,7 @@
     var batchRef = projectRef.collection("importBatches").doc(importId);
     await batchRef.set({
       fileName: file.name, fileSizeBytes: file.size, status: "processing", verdictMode: VERDICT_MODE,
-      ocrEngine: "OpenThai2.0-OCR-Text", piiMaskVersion: window.PiiMask.VERSION, ownerUserId: user.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      ocrEngine: "OpenThai2.0-OCR-Text", piiMaskVersion: window.PiiMask.VERSION, piiNamesMasked: !session.keepNames, ownerUserId: user.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     });
 
     try {
