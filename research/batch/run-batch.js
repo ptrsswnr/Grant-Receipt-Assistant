@@ -80,7 +80,7 @@ async function main() {
     verdictMode: verdictMode,
     engineVersion: results[0] ? results[0].engineVersion : null,
     ruleSetVersion: ruleSet.versionLabel,
-    ocrModel: "OpenThai 2.0 (local, research/ocr/server.py)",
+    ocrModel: lib.hasRealFiles(cases) ? (OcrClient.engineName() || "unknown") + " (local, research/ocr/server.py)" : "(prepared ocrText — no OCR run)",
     piiMaskVersion: require("../../app/js/pii-mask.js").VERSION,
     llmModel: results.find((r) => r.llmModel) ? results.find((r) => r.llmModel).llmModel : null,
     promptVersion: results.find((r) => r.promptVersion) ? results.find((r) => r.promptVersion).promptVersion : null,

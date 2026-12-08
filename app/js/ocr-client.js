@@ -14,6 +14,8 @@
   }
 
   var availability = null;
+  // ชื่อเครื่องอ่านที่ server รายงาน (OpenThai2.0-OCR-Text หรือ Typhoon-OCR-1.5-3B (Ollama)) — บันทึกไว้กับผลตรวจเพื่องานวิจัย
+  var engine = null;
   // เช็คครั้งเดียวต่อการโหลดหน้า รอไม่เกิน 1.5 วินาที เพื่อไม่ให้หน้าเว็บช้าตอนที่ไม่ได้เปิด OCR
   function isAvailable() {
     if (availability) return availability;
@@ -21,6 +23,7 @@
       var done = false;
       var timer = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 1500);
       fetch(endpoint() + "/health").then(function (r) { return r.ok ? r.json() : null; }).then(function (body) {
+        if (body && body.engine) engine = body.engine;
         if (!done) { done = true; clearTimeout(timer); resolve(!!(body && body.ok)); }
       }).catch(function () {
         if (!done) { done = true; clearTimeout(timer); resolve(false); }
@@ -233,6 +236,8 @@
     });
   }
 
-  return { endpoint: endpoint, isAvailable: isAvailable, read: read, extractFields: extractFields, textForAi: textForAi, textWithPages: textWithPages, pagesOf: pagesOf,
+  function engineName() { return engine; }
+
+  return { endpoint: endpoint, isAvailable: isAvailable, engineName: engineName, read: read, extractFields: extractFields, textForAi: textForAi, textWithPages: textWithPages, pagesOf: pagesOf,
     grandTotals: grandTotals, receiptTotals: receiptTotals, keepReceiptPages: keepReceiptPages, keepReceiptSegments: keepReceiptSegments };
 });

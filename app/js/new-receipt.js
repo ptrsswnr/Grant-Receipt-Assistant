@@ -777,6 +777,8 @@ var SAMPLE_VENDORS = [
         //   ตั้งแต่ 2026-11-29 เป็นข้อความที่ปิดข้อมูลส่วนบุคคลแล้ว (piiMaskVersion) ข้อความดิบไม่ออกจากเครื่อง
         ocrRaw: ocrByFile.map(function (f) { return { fileName: f.fileName, text: f.text, lines: f.lines }; }),
         piiMaskVersion: window.PiiMask.VERSION,
+        // เครื่องอ่านที่ใช้กับไฟล์ของใบนี้ (OpenThai / Typhoon) — null = ไม่ได้ OCR
+        ocrEngine: ocrNew.some(function (f) { return f.ocrResult; }) ? (ocrNew.filter(function (f) { return f.ocrResult; })[0].ocrResult.engine || window.OcrClient.engineName() || null) : null,
         // false = ชื่อบุคคลไม่ถูกปิด (PRIVACY_CONFIG.maskNames: false ช่วงทดสอบเอกสารสมมติ) — แยกใบเหล่านี้ออกได้ในงานวิจัย
         piiNamesMasked: !maskSession.keepNames,
         // ประเภทเอกสารที่เดาได้ของแต่ละไฟล์ (heuristic, ดู js/document-classifier.js) — null = เดาไม่ได้
