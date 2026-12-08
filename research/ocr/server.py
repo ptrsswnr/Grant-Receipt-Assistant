@@ -1,6 +1,11 @@
-"""Local OCR service for the web app — OpenThai 2.0 OCR Text, nothing leaves this machine.
+"""Local OCR service for the web app — nothing leaves this machine.
 
-Usage: .venv/Scripts/python server.py [--port 8765]
+Usage: .venv/Scripts/python server.py [--port 8765] [--engine openthai|typhoon]
+
+--engine openthai (default): OpenThai 2.0 OCR Text — line OCR with per-line confidence and boxes.
+--engine typhoon: Typhoon OCR 1.5 through a local Ollama (typhoon_engine.py) — an LLM-based OCR that reads
+    handwriting better but returns no confidence and no boxes. The scanned-estimate importer needs boxes,
+    so keep openthai for that page. Needs Ollama running with scb10x/typhoon-ocr1.5-3b pulled.
 
 GET  /health  -> {"ok": true, "engine": ...}
 POST /ocr     body = image bytes (png/jpg) -> {"text", "lines": [{"text", "confidence", "box"}], "lowConfidence", "seconds"}
@@ -25,7 +30,7 @@ MODEL_DIR = HERE / "OpenThai2.0-OCR-Text"
 sys.path.insert(0, str(MODEL_DIR))
 from runtime.line_engine import LineOCR  # noqa: E402
 
-ENGINE = "OpenThai2.0-OCR-Text"
+ENGINE = "OpenThai2.0-OCR-Text"  # replaced by the Typhoon engine's name with --engine typhoon
 LOW_CONFIDENCE = 0.90
 MAX_BYTES = 15 * 1024 * 1024
 # A whole project's scanned documents in one PDF; localhost only, pages are read one at a time
@@ -54,8 +59,18 @@ def bbox_of(corners):
 
 
 def lines_of(result):
-    return [{"text": ln["text"], "confidence": round(float(ln["confidence"]), 4), "box": bbox_of(ln.get("box"))}
-            for ln in result["lines"]]
+    # Typhoon lines have no confidence: leave the key out (the app treats a missing one as "sure")
+    out = []
+    for ln in result["lines"]:
+        line = {"text": ln["text"], "box": bbox_of(ln.get("box"))}
+        if ln.get("confidence") is not None:
+            line["confidence"] = round(float(ln["confidence"]), 4)
+        out.append(line)
+    return out
+
+
+def low_confidence(lines):
+    return [ln for ln in lines if ln.get("confidence", 1.0) < LOW_CONFIDENCE]
 
 
 def read_pdf(data):
@@ -74,7 +89,7 @@ def read_pdf(data):
             "page": i + 1,
             "text": result["text"],
             "lines": lines,
-            "lowConfidence": [ln for ln in lines if ln["confidence"] < LOW_CONFIDENCE],
+            "lowConfidence": low_confidence(lines),
         })
     return pages
 
@@ -127,12 +142,14 @@ class Handler(BaseHTTPRequestHandler):
                 pages = read_pdf(body)
             except ValueError as err:
                 return self._json(400, {"error": str(err)})
+            except RuntimeError as err:  # Typhoon: Ollama not running / model missing
+                return self._json(502, {"error": str(err)})
             lines = [ln for p in pages for ln in p["lines"]]
             return self._json(200, {
                 "engine": ENGINE,
                 "text": "\n".join(p["text"] for p in pages),
                 "lines": lines,
-                "lowConfidence": [ln for ln in lines if ln["confidence"] < LOW_CONFIDENCE],
+                "lowConfidence": low_confidence(lines),
                 "pages": pages,
                 "seconds": round(time.perf_counter() - start, 3),
             })
@@ -141,12 +158,14 @@ class Handler(BaseHTTPRequestHandler):
                 result = ocr.read(body)
         except ValueError as err:
             return self._json(400, {"error": str(err)})
+        except RuntimeError as err:
+            return self._json(502, {"error": str(err)})
         lines = lines_of(result)
         self._json(200, {
             "engine": ENGINE,
             "text": result["text"],
             "lines": lines,
-            "lowConfidence": [ln for ln in lines if ln["confidence"] < LOW_CONFIDENCE],
+            "lowConfidence": low_confidence(lines),
             "seconds": round(time.perf_counter() - start, 3),
         })
 
@@ -156,12 +175,23 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global ocr
+    global ocr, ENGINE
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--engine", choices=["openthai", "typhoon"], default="openthai")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    ocr = LineOCR(str(MODEL_DIR), threads=2)
+    if args.engine == "typhoon":
+        from typhoon_engine import TyphoonOCR
+        ocr = TyphoonOCR()
+        ENGINE = ocr.name
+        try:
+            ocr.check()
+        except RuntimeError as err:
+            print(f"คำเตือน: {err}")
+    else:
+        ocr = LineOCR(str(MODEL_DIR), threads=2)
+    print(f"เครื่องอ่าน: {ENGINE}")
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(f"OCR ในเครื่องพร้อมใช้ที่ http://127.0.0.1:{args.port} (กด Ctrl+C เพื่อปิด)")
     try:
