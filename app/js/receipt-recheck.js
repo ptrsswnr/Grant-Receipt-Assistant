@@ -44,7 +44,10 @@ window.ReceiptRecheck = (function () {
       return {
         text: r.ocrRaw.map(function (f, i) { return f.fileName + ":\n" + (maskedTexts[i] || "(OCR อ่านไม่ได้/ไม่ได้เปิด OCR)"); }).join("\n\n"),
         parts: maskedTexts,
-        files: r.ocrRaw.map(function (f, i) { return { fileName: f.fileName, text: maskedTexts[i], lines: PM.maskLines(f.lines || [], session) }; }),
+        files: r.ocrRaw.map(function (f, i) {
+          return { fileName: f.fileName, text: maskedTexts[i], lines: PM.maskLines(f.lines || [], session),
+            documentTypeHints: f.documentTypeHints || [], ocrRouting: f.ocrRouting || null };
+        }),
         maskSession: session,
         classification: r.ocrRaw.map(function (f, i) {
           var c = (r.documentClassification || [])[i];

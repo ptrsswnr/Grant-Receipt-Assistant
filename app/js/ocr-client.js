@@ -32,9 +32,34 @@
     return availability;
   }
 
-  async function read(file) {
-    var response = await fetch(endpoint() + "/ocr", { method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
-    if (!response.ok) throw new Error("OCR error " + response.status);
+  // สถานะล่าสุดของ server (เรียกใหม่ทุกครั้ง ไม่ cache): Ollama อาจเพิ่งเปิดหลังโหลดหน้า
+  // { ok, mode: "auto"|"openthai"|"typhoon", engine, engines: { openthai, typhoon }, typhoonReady }
+  // server รุ่นก่อน 2026-12-09 ไม่มี mode → ถือเป็นโหมดเครื่องอ่านเดียว
+  async function health() {
+    try {
+      var r = await fetch(endpoint() + "/health");
+      if (!r.ok) return null;
+      var body = await r.json();
+      if (body && body.engine) engine = body.engine;
+      if (body && !body.mode) body.mode = "single";
+      return body;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  // opts.engine: "openthai" | "typhoon" (server โหมด auto เท่านั้นที่ทำตาม), opts.pages: [เลขหน้า] เฉพาะ PDF
+  async function read(file, opts) {
+    opts = opts || {};
+    var query = [];
+    if (opts.engine) query.push("engine=" + encodeURIComponent(opts.engine));
+    if (opts.pages && opts.pages.length) query.push("pages=" + opts.pages.join(","));
+    var response = await fetch(endpoint() + "/ocr" + (query.length ? "?" + query.join("&") : ""), { method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
+    if (!response.ok) {
+      var detail = "";
+      try { detail = (await response.json()).error || ""; } catch (e) { /* ไม่มีรายละเอียด */ }
+      throw new Error("OCR error " + response.status + (detail ? ": " + detail : ""));
+    }
     return response.json();
   }
 
@@ -238,6 +263,6 @@
 
   function engineName() { return engine; }
 
-  return { endpoint: endpoint, isAvailable: isAvailable, engineName: engineName, read: read, extractFields: extractFields, textForAi: textForAi, textWithPages: textWithPages, pagesOf: pagesOf,
+  return { endpoint: endpoint, isAvailable: isAvailable, health: health, engineName: engineName, read: read, extractFields: extractFields, textForAi: textForAi, textWithPages: textWithPages, pagesOf: pagesOf,
     grandTotals: grandTotals, receiptTotals: receiptTotals, keepReceiptPages: keepReceiptPages, keepReceiptSegments: keepReceiptSegments };
 });

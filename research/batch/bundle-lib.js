@@ -17,6 +17,7 @@ const ReceiptPipeline = require(path.join(ROOT, "app/js/receipt-pipeline.js"));
 const LlmVerdict = require(path.join(ROOT, "app/js/llm-verdict.js"));
 const DocumentPipeline = require(path.join(ROOT, "app/js/document-pipeline.js"));
 const PiiMask = require(path.join(ROOT, "app/js/pii-mask.js"));
+const OcrRouter = require(path.join(ROOT, "app/js/ocr-router.js"));
 const evalLib = require("../eval/lib.js");
 const { extensionOf, contractOf } = require("./lib.js");
 
@@ -24,7 +25,8 @@ const MIME_BY_EXT = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", p
 
 // ไฟล์ 1 ไฟล์ → { pages: [{ page, text, lines }], error } — pages ที่เตรียมไว้ใน meta.json ข้ามการเรียก OCR
 // ข้อความทุกหน้าถูกปิดข้อมูลส่วนบุคคล (app/js/pii-mask.js) ด้วยป้ายชื่อชุดเดียวทั้งไฟล์ ก่อนส่งให้ LLM
-async function ocrBundleFile(fileDef, caseDir, OcrClient) {
+// เลือก OCR รายหน้าแบบเดียวกับเว็บ (app/js/ocr-router.js) — Typhoon ใช้ไม่ได้แต่มีหน้าลายมือ → throw ให้ทั้งชุดหยุด
+async function ocrBundleFile(fileDef, caseDir, OcrClient, documentTypesById) {
   const session = PiiMask.createSession();
   if (Array.isArray(fileDef.pages)) {
     return { pages: fileDef.pages.map((p) => ({ page: p.page, text: PiiMask.maskText(p.text || "", session), lines: PiiMask.maskLines(p.lines || [], session) })), ocrSkipped: true, error: null };
@@ -32,8 +34,17 @@ async function ocrBundleFile(fileDef, caseDir, OcrClient) {
   try {
     const buffer = fs.readFileSync(path.join(caseDir, fileDef.path || fileDef.fileName));
     buffer.type = MIME_BY_EXT[extensionOf(fileDef.fileName)] || "application/octet-stream";
-    return { pages: OcrClient.pagesOf(PiiMask.maskOcrResult(await OcrClient.read(buffer), session), 1), ocrSkipped: false, error: null };
+    const raw = await OcrRouter.read(buffer, { OcrClient, DocumentClassifier }, { documentTypesById: documentTypesById || {} });
+    const pages = OcrClient.pagesOf(PiiMask.maskOcrResult(raw, session), 1);
+    (raw.routing || []).forEach((r, i) => {
+      if (!pages[i]) return;
+      pages[i].ocrEngine = r.engine;
+      pages[i].ocrRouteReason = r.reason;
+      pages[i].documentTypeHints = r.documentTypeIds;
+    });
+    return { pages, ocrSkipped: false, error: null };
   } catch (err) {
+    if (err.code === "TYPHOON_UNAVAILABLE") throw err;
     return { pages: [], ocrSkipped: false, error: err.message };
   }
 }
@@ -47,7 +58,7 @@ function hasRealBundleFiles(cases) {
 async function runBundleFile(fileDef, caseDir, ctx, deps) {
   const started = Date.now();
   const pipelineDeps = { RuleEngine, LlmVerdict, ReceiptPipeline, DocumentClassifier, AiClient: deps.AiClient, OcrClient: deps.OcrClient, config: deps.config };
-  const ocr = await ocrBundleFile(fileDef, caseDir, deps.OcrClient);
+  const ocr = await ocrBundleFile(fileDef, caseDir, deps.OcrClient, ctx.documentTypesById);
   const pages = ocr.pages;
 
   const split = await DocumentPipeline.splitAndClassify(pages, ctx.documentTypesById, pipelineDeps);

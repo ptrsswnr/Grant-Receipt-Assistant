@@ -17,11 +17,28 @@
   // เป็น null ถ้าเดาไม่ได้ (ดูคอมเมนต์ heuristic ใน document-classifier.js)
   // ไฟล์เดียวอาจมีหลายเอกสาร (2026-11-29) — documentTypeIds คือทุกชนิดที่พบในไฟล์ (classifyDocuments),
   // documentTypeId คือชนิดแรก (ใช้ที่เดิมที่ต้องการค่าเดียว เช่น files/{id}.documentTypeId)
+  // ประเภทเอกสารที่จำแนกได้จากรอบ OpenThai (js/ocr-router.js) — หน้าที่ Typhoon อ่านซ้ำอาจไม่มีหัวเอกสารแล้ว
+  // ใช้เฉพาะหน้าที่ยังเป็นของใบนี้ (keepReceiptPages ตัดหน้าของใบเสร็จอื่นออกแล้ว → keptPages)
+  function documentTypeHintsOf(f) {
+    var r = f && f.ocrResult;
+    if (r && Array.isArray(r.routing)) {
+      var kept = Array.isArray(r.keptPages) ? r.keptPages : null;
+      var ids = [];
+      r.routing.forEach(function (p) {
+        if (kept && kept.indexOf(p.page) === -1) return;
+        (p.documentTypeIds || []).forEach(function (id) { if (ids.indexOf(id) === -1) ids.push(id); });
+      });
+      return ids;
+    }
+    return (f && f.documentTypeHints) || [];
+  }
+
   function classifyAttachedFiles(ocrByFile, documentTypesById, DocumentClassifier) {
     return ocrByFile.map(function (f) {
       var ids = DocumentClassifier.classifyDocuments
         ? DocumentClassifier.classifyDocuments(f.text, documentTypesById)
         : [DocumentClassifier.classifyDocument(f.text, documentTypesById)].filter(Boolean);
+      documentTypeHintsOf(f).forEach(function (id) { if (ids.indexOf(id) === -1 && (!documentTypesById || documentTypesById[id])) ids.push(id); });
       return { fileName: f.fileName, documentTypeId: ids[0] || null, documentTypeIds: ids };
     });
   }
@@ -205,7 +222,7 @@
 
   return {
     ITEM_SUMMARY_PROMPT: ITEM_SUMMARY_PROMPT, cleanItemSummary: cleanItemSummary, receiptTitle: receiptTitle,
-    classifyAttachedFiles: classifyAttachedFiles, buildEvidence: buildEvidence, taxInvoiceText: taxInvoiceText, decideVerdict: decideVerdict,
+    classifyAttachedFiles: classifyAttachedFiles, documentTypeHintsOf: documentTypeHintsOf, buildEvidence: buildEvidence, taxInvoiceText: taxInvoiceText, decideVerdict: decideVerdict,
     issueLabel: issueLabel, referenceNames: referenceNames, humanizeAdvice: humanizeAdvice,
     isRevisable: isRevisable, revisionInputs: revisionInputs, revisionSnapshot: revisionSnapshot,
   };

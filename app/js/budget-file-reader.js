@@ -271,7 +271,8 @@
     if (!ocr || !(await ocr.isAvailable())) {
       throw new Error(what + " ต้องอ่านด้วย OCR ในเครื่อง แต่ยังต่อ OCR ไม่ได้ — เปิด research/ocr/server.py ก่อน แล้วเลือกไฟล์ใหม่อีกครั้ง");
     }
-    var result = await ocr.read(file);
+    // ต้องใช้ตำแหน่งบรรทัด (box) ซึ่งมีเฉพาะ OpenThai — ขอ OpenThai เสมอแม้ server เปิดแบบ auto
+    var result = await ocr.read(file, { engine: "openthai" });
     var pages = result.pages || [{ lines: result.lines || [] }];
     var hasBoxes = pages.some(function (p) { return (p.lines || []).some(function (l) { return l.box; }); });
     if (!hasBoxes) throw new Error("OCR ไม่ส่งตำแหน่งบรรทัดกลับมา — ปิดแล้วเปิด research/ocr/server.py ใหม่ (ต้องเป็นรุ่นล่าสุด)");

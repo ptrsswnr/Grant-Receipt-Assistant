@@ -142,15 +142,26 @@
   // ทั้งข้อความที่ส่งให้ LLM และที่บันทึกใน importBatches/pages จึงเป็นข้อความที่ปิดแล้ว
   async function ocrPages(file, label) {
     var session = window.PiiMask.createSession();
-    var readMasked = async function (f) { return window.PiiMask.maskOcrResult(await window.OcrClient.read(f), session); };
+    // เลือก OCR รายหน้า (js/ocr-router.js) — แต่ละหน้าเป็นรูปเดียว: OpenThai ก่อน แล้วส่ง Typhoon ถ้าเป็นหน้าลายมือ
+    // Typhoon ใช้ไม่ได้แต่มีหน้าที่ต้องอ่านลายมือ → error TYPHOON_UNAVAILABLE หยุดการนำเข้าทั้งไฟล์
+    var readOne = async function (f, n, total) {
+      var raw = await window.OcrRouter.read(f, { OcrClient: window.OcrClient, DocumentClassifier: window.DocumentClassifier }, {
+        documentTypesById: refData.documentTypesById,
+        onProgress: function (msg) { progress(label + ": หน้า " + n + "/" + total + " — " + msg); },
+      });
+      var pages = window.OcrClient.pagesOf(window.PiiMask.maskOcrResult(raw, session), n);
+      var route = (raw.routing || [])[0];
+      if (route) pages.forEach(function (p) { p.ocrEngine = route.engine; p.ocrRouteReason = route.reason; p.documentTypeHints = route.documentTypeIds; });
+      return pages;
+    };
     if (IMAGE_EXTENSIONS.indexOf(fileExtension(file.name)) !== -1) {
       progress(label + ": OCR หน้า 1/1");
-      return window.OcrClient.pagesOf(await readMasked(file), 1);
+      return readOne(file, 1, 1);
     }
     var pages = [];
     await window.forEachPdfPageImage(file, async function (image, n, total) {
       progress(label + ": OCR หน้า " + n + "/" + total);
-      pages = pages.concat(window.OcrClient.pagesOf(await readMasked(image), n));
+      pages = pages.concat(await readOne(image, n, total));
     });
     return pages;
   }
@@ -179,7 +190,7 @@
     var batchRef = projectRef.collection("importBatches").doc(importId);
     await batchRef.set({
       fileName: file.name, fileSizeBytes: file.size, status: "processing", verdictMode: VERDICT_MODE,
-      ocrEngine: window.OcrClient.engineName() || "OpenThai2.0-OCR-Text", piiMaskVersion: window.PiiMask.VERSION, piiNamesMasked: !window.PiiMask.createSession().keepNames, ownerUserId: user.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      ocrEngine: window.OcrClient.engineName() || "OpenThai2.0-OCR-Text", ocrRouterVersion: window.OcrRouter.VERSION, piiMaskVersion: window.PiiMask.VERSION, piiNamesMasked: !window.PiiMask.createSession().keepNames, ownerUserId: user.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     });
 
     try {
@@ -193,6 +204,8 @@
       await writeInChunks(pages, function (wb, p) {
         wb.set(batchRef.collection("pages").doc("page" + pad(p.page)), {
           page: p.page, text: p.text, lines: p.lines,
+          // OCR ที่ใช้กับหน้านี้และเหตุผล (js/ocr-router.js) — null = server ไม่ได้เปิดแบบ auto
+          ocrEngine: p.ocrEngine || null, ocrRouteReason: p.ocrRouteReason || null, documentTypeHints: p.documentTypeHints || [],
           lowConfidenceCount: p.lines.filter(function (l) { return l.confidence < 0.9; }).length,
         });
       });

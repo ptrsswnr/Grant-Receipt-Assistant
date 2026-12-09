@@ -69,7 +69,9 @@
   function splitByKeywords(pages, documentTypesById, DocumentClassifier) {
     var docs = [];
     pages.forEach(function (p) {
-      var typeId = DocumentClassifier.classifyDocument(p.text, documentTypesById);
+      // documentTypeHints: ประเภทที่จำแนกได้จากรอบ OpenThai ก่อน Typhoon อ่านหน้านี้ซ้ำ (js/ocr-router.js)
+      var hint = (p.documentTypeHints || []).filter(function (id) { return documentTypesById[id]; })[0];
+      var typeId = DocumentClassifier.classifyDocument(p.text, documentTypesById) || hint || null;
       var last = docs[docs.length - 1];
       if (!last || typeId) docs.push({ pageFrom: p.page, pageTo: p.page, documentTypeId: typeId || null });
       else last.pageTo = p.page;

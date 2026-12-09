@@ -18,6 +18,13 @@ const baseline = require("../eval/baseline.js"); // ใช้ loadAiConfig()/CON
 const OcrClient = require(path.join(lib.ROOT, "app/js/ocr-client.js"));
 const AiClient = require(path.join(lib.ROOT, "app/js/ai-client.js"));
 
+// server โหมด auto: OpenThai ทุกหน้า + Typhoon เฉพาะหน้าลายมือ (app/js/ocr-router.js) — บันทึกให้รู้ว่าผลมาจากแบบไหน
+async function ocrModelLabel() {
+  const h = await OcrClient.health();
+  if (h && h.mode === "auto") return "auto (" + h.engines.openthai + " + " + h.engines.typhoon + " for handwritten pages)";
+  return OcrClient.engineName() || "unknown";
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const modeIdx = args.indexOf("--verdict-mode");
@@ -80,8 +87,9 @@ async function main() {
     verdictMode: verdictMode,
     engineVersion: results[0] ? results[0].engineVersion : null,
     ruleSetVersion: ruleSet.versionLabel,
-    ocrModel: lib.hasRealFiles(cases) ? (OcrClient.engineName() || "unknown") + " (local, research/ocr/server.py)" : "(prepared ocrText — no OCR run)",
+    ocrModel: lib.hasRealFiles(cases) ? (await ocrModelLabel()) + " (local, research/ocr/server.py)" : "(prepared ocrText — no OCR run)",
     piiMaskVersion: require("../../app/js/pii-mask.js").VERSION,
+    ocrRouterVersion: require("../../app/js/ocr-router.js").VERSION,
     llmModel: results.find((r) => r.llmModel) ? results.find((r) => r.llmModel).llmModel : null,
     promptVersion: results.find((r) => r.promptVersion) ? results.find((r) => r.promptVersion).promptVersion : null,
   };

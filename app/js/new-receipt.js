@@ -514,10 +514,17 @@ var SAMPLE_VENDORS = [
         continue;
       }
       try {
-        var rawResult = await window.OcrClient.read(files[i]);
+        // เลือก OCR รายหน้า (js/ocr-router.js): OpenThai ก่อน แล้วส่งหน้าที่มีลายมือให้ Typhoon
+        var rawResult = await window.OcrRouter.read(files[i], { OcrClient: window.OcrClient, DocumentClassifier: window.DocumentClassifier }, {
+          documentTypesById: documentTypesById,
+          onProgress: function (msg) { aiProcessingText.textContent = files[i].name + ": " + msg; },
+        });
         var ocrResult = window.PiiMask.maskOcrResult(rawResult, maskSession);
-        results.push({ fileName: files[i].name, text: window.OcrClient.textWithPages(ocrResult), lines: ocrResult.lines || [], ocrResult: ocrResult });
+        results.push({ fileName: files[i].name, text: window.OcrClient.textWithPages(ocrResult), lines: ocrResult.lines || [], ocrResult: ocrResult,
+          documentTypeHints: rawResult.documentTypeHints || [], ocrRouting: rawResult.routing || null });
       } catch (err) {
+        // Typhoon ใช้ไม่ได้แต่มีหน้าที่ต้องอ่านลายมือ → หยุดทั้งการอัปโหลด (เจ้าของโครงการเลือก 2026-12-09)
+        if (err.code === "TYPHOON_UNAVAILABLE") { err.userCancelled = true; throw err; }
         console.warn("OCR ในเครื่องอ่านไม่สำเร็จ", files[i].name, err);
         results.push({ fileName: files[i].name, text: "", lines: [], ocrResult: null });
       }
@@ -775,7 +782,18 @@ var SAMPLE_VENDORS = [
         llmVerdict: window.LlmVerdict.record(llmResult),
         // ผล OCR ดิบของทุกไฟล์ที่แนบ (ข้อความ+confidence ทุกบรรทัด) — เก็บไว้เสมอไม่ว่าจะใช้ต่อสำเร็จหรือไม่
         //   ตั้งแต่ 2026-11-29 เป็นข้อความที่ปิดข้อมูลส่วนบุคคลแล้ว (piiMaskVersion) ข้อความดิบไม่ออกจากเครื่อง
-        ocrRaw: ocrByFile.map(function (f) { return { fileName: f.fileName, text: f.text, lines: f.lines }; }),
+        //   documentTypeHints/ocrRouting (2026-12-09): ประเภทเอกสารจากรอบ OpenThai และ OCR ที่ใช้กับแต่ละหน้า
+        ocrRaw: ocrByFile.map(function (f) {
+          var entry = { fileName: f.fileName, text: f.text, lines: f.lines };
+          var hints = window.ReceiptPipeline.documentTypeHintsOf(f);
+          if (hints.length) entry.documentTypeHints = hints;
+          var routing = f.ocrResult && f.ocrResult.routing;
+          if (routing) {
+            var keptPages = f.ocrResult.keptPages;
+            entry.ocrRouting = keptPages ? routing.filter(function (p) { return keptPages.indexOf(p.page) !== -1; }) : routing;
+          } else if (f.ocrRouting) entry.ocrRouting = f.ocrRouting;
+          return entry;
+        }),
         piiMaskVersion: window.PiiMask.VERSION,
         // เครื่องอ่านที่ใช้กับไฟล์ของใบนี้ (OpenThai / Typhoon) — null = ไม่ได้ OCR
         ocrEngine: ocrNew.some(function (f) { return f.ocrResult; }) ? (ocrNew.filter(function (f) { return f.ocrResult; })[0].ocrResult.engine || window.OcrClient.engineName() || null) : null,
