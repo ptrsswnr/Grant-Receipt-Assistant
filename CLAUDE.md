@@ -1017,3 +1017,258 @@ Ignore `.claude/worktrees/` — it holds stale git worktrees from earlier agent 
   page is reloaded — no migration needed, and nothing in Firestore was rewritten.
 - New test in `tests/rule-engine.test.js`; 244 tests pass. Deployed to the demo site; the research
   site is still on the previous build.
+
+## Upload page and Q&A widget: first look at them rendered — 2026-12-11
+
+- Both had only ever been read as source. Rendered with login-free copies (deleted afterwards),
+  two things showed up.
+- **Connecting Google Drive is required before attaching files on the research site** — the upload
+  is refused without it — but it was a `btn-sm` secondary button under the dropzone with grey
+  help text, i.e. the weakest element on the page, sitting between a required field and an
+  optional one. It is now a `.field-step` box (new class): title, help text, `btn-md` button.
+  All four ids are unchanged (`driveStep` is new). Demo mode strips the box's class and removes
+  the title, since there is no Drive step there.
+- **The Q&A widget used emoji as icons** (💬 on the floating button, ✕ for close). Every other
+  icon in the build is an inline Lucide-style SVG; emoji render per-platform and ignore
+  `currentColor`, so they never followed the accent. Both are SVG now. The textarea placeholder
+  was a full example question that wrapped to two lines inside a two-row box; it is now
+  "พิมพ์คำถามที่นี่" (the example questions are already there as suggestion chips).
+- **A rule that was nearly a bug:** the first draft of the CSS re-declared `.qa-fab { display:
+  inline-flex }` at the end of the file, *after* `.qa-fab--open { display: none }`. Same
+  specificity, later wins — the floating button would have stayed visible on top of the open
+  panel. Removed before it shipped; the comment in `style.css` says why not to re-add it.
+- Checked at 1440 and 390, light and dark, with a non-default accent, no console errors; the
+  button correctly disappears while the panel is open. 244 tests pass. **Deployed to the demo site
+  only** — the research site needs its own deploy, which the permission check has been refusing.
+
+## The last four pages, looked at rather than read — 2026-12-11
+
+- **`batch-import.html`** had the same two faults as the upload page, plus one of its own.
+  - The drop target's second line read "ต้องเปิด OCR ในเครื่อง (research/ocr/server.py) ไว้ก่อน" —
+    a source path in the largest, first-read element on the page. The drop target now names the
+    file types it accepts (matching `new-receipt.html`), and the requirement moved below into a
+    `.field-step` box that explains *why* local OCR is used (documents never leave the machine
+    while being read), with the path as a `<code>` chip at the end for whoever has to start it.
+  - Connecting Google Drive was again a `btn-sm` with grey help text, though the import is
+    refused without it. Now a second `.field-step`, worded to match the upload page.
+  - New `.help-text code` chip style. It uses `var(--font-mono)`, which this design deliberately
+    aliases to the body font (see the token's own comment) — the chip reads as code through its
+    background and padding, not a different face.
+- **`admin-dashboard.html` and `fund-sources.html` could not really be reviewed.** Their shells
+  (heading, intro, "กำลังตรวจสอบสิทธิ์…") render fine, but every table, card and form on them is
+  built by JS from Firestore behind an `isAdmin` check, so a login-free copy shows none of it.
+  Reviewing them needs an admin session.
+- **`seed.html` was left exactly as it is.** It is an internal tool, not linked from the UI, and
+  it is honest about that: Firestore collection paths, a reference to `db-spec.md`, a 🌱 in the
+  heading. Dressing it up would cost time and make it look like a page for researchers.
+- Checked at 1440 and 390, no console errors. 244 tests pass. Deployed to the demo site; the
+  research site still needs its own deploy.
+
+## Two card fixes on the receipts and projects pages — 2026-12-11
+
+- **The status chip sat in the same flex row as the action buttons** on a receipt's detail card.
+  A chip is a bordered capsule, so next to "ส่งฉบับแก้ไข" and "ลบ" it reads as a third button, and
+  the row crowded as soon as the item summary got long. The two controls now live in
+  `.receipt-card__actions`, a full-width row below the card body with a hairline above it.
+  - `.receipt-card` needed `flex-wrap: wrap` at every width for that row to break; it previously
+    had it only below 560px.
+  - That alone pushed the status chip onto its own line, because `.receipt-card__body` was
+    `flex: 1 1 auto` — basis auto means "as wide as my content", so the chip no longer fit.
+    Changed to `flex: 1 1 0`, which lets the body shrink and keeps the chip beside it. The 560px
+    rule still overrides the basis, so the phone layout is unchanged.
+- **The project card's edit and delete icons were absolutely positioned** in the corner, which
+  forced `.project-card h3 { padding-right: 104px }` — a number tied to exactly two 44px buttons.
+  They are now a `.project-card__tools` group inside a `.project-card__head` flex row with the
+  title, so a long project name uses the full width and a third control would not need new
+  arithmetic. The absolute positioning and the padding hack are gone; the hover colours stay.
+- Event delegation in both files uses `closest()`, so the extra wrappers changed nothing there.
+- Checked at 1440 and 390 with a deliberately long project name and item summary. 244 tests pass.
+  Deployed to the demo site.
+
+## The waiting screen and its three dialogs, seen for the first time — 2026-12-11
+
+- **"กำลังตรวจสอบ" was a white card with one line of text and nothing moving.** A verdict call runs
+  20–30 seconds, and OCR on a multi-page file longer; a still screen reads as a frozen one, and
+  this is the screen a demo video sits on. Both it and `batch-import.html`'s progress card now
+  carry `.progress-indeterminate` (new), which respects `prefers-reduced-motion`.
+- **Found a real CSS bug while looking at the radio options.** `.field label { display: block }`
+  overrides `.row { display: flex }` by source order, so the `gap` was ignored and the radio sat
+  flush against its text in the "ไฟล์นี้มีใบเสร็จมากกว่าหนึ่งใบ" dialog and in the revision-mode
+  picker. Measured it rather than guessing: `getComputedStyle` returned `display: block` with
+  `gap: 8px`, and the gap between the control and the label was 0px. `.field label.row` now
+  restores flex; the measured gap is 8px.
+- **Radios had no styling at all** — checkboxes have been 20px with `accent-color` for a long
+  time, radios were whatever the browser drew. Added the matching rule, and removed the inline
+  `style="width:auto"` from the three places that would have overridden it (the multi-receipt
+  options in `new-receipt.js`, both revision-mode radios in `new-receipt.html`).
+- **Date inputs are capped at 260px.** A date field stretched across a 520px form row is harder to
+  read, not easier.
+- Checked at 1440 and 390, no console errors. 244 tests pass. Deployed to the demo site.
+
+## Revision card, result banners and empty states — 2026-12-11
+
+- **The revision card's two mode options stacked wrongly.** Fixing `.field label.row` back to flex
+  earlier today was only half of it: `.row` also carries `flex-wrap: wrap`, and each option's text
+  is a long sentence, so the text wrapped to the line *below* its own radio. `.field label.row`
+  is now `flex-wrap: nowrap` with `min-width: 0` on the child span, so a long option wraps inside
+  its own column beside the control. This card is likely to be opened by anyone trying the demo —
+  the sample ต้องแก้ไข receipt has a "ส่งฉบับแก้ไข" button.
+- **The estimate page's empty state was bare `<p>` text** while the equivalent states on projects
+  and receipts are `banner--info`. Made it a banner, so "nothing here yet" looks the same
+  everywhere instead of looking like something failed to render.
+- **Checked and left alone:** the multi-receipt split banner, the skipped-duplicate warning, both
+  other empty states, and the error/success banners. They render correctly at 1440 and 390.
+- 244 tests pass. Deployed to the demo site.
+- **Still never seen rendered:** `budget.html`'s import preview table (appears only after choosing
+  an estimate file), `batch-import.html`'s per-item result list, and anything on the two admin
+  pages. The first two need a real file, the admin pages need an admin session.
+
+## Demo sample data rewritten as screenshot content — 2026-12-11
+
+- **Why it matters more than it looks:** the pitch slides and the demo video are screenshots of
+  this app, and on the demo site every string on screen comes from `demo-starter.js`. The sample
+  data is the copy on the slide.
+- **The sample project was named after this system** ("การพัฒนาระบบตรวจสอบใบเสร็จด้วย AI
+  สำหรับงานวิจัย"), so a screenshot looked like the demo was auditing its own pitch. It is now an
+  ordinary, non-specific research project that names no real person or team.
+- **Two of the four receipts were the same kind of expense** (computer materials and office
+  materials), so the screenshots showed one category twice and never showed the rate × quantity
+  arithmetic. receipt001 is now a hotel bill charged to the ค่าที่พัก line — ฿7,200 for 2 people ×
+  2 nights against the ฿1,800/person/night rate, which puts that calculation on screen. The four
+  receipts now cover four different expense types *and* the four statuses: lodging ผ่าน, office
+  materials ต้องแก้ไข, van rental ต้องชี้แจง/ขออนุมัติ, researcher compensation ไม่เข้าเงื่อนไข.
+- **Every verdict's first sentence now answers the same question** — can this go to finance yet,
+  and if not, how many things are missing. That sentence is what shows in the collapsed advice
+  preview on `budget.html`, so it is the line most likely to be photographed.
+- **receipt004's vendor was "-"**, which rendered as a stray "· -" in the card's meta line.
+  Compensation has no vendor, so it now reads "เบิกจ่ายภายในโครงการ".
+- **Verified with a script, not by eye:** every receipt's category matches its budget line's
+  `ruleCategory`, and every amount is inside its line's total. Also confirmed the ฿2,000
+  per-vehicle-day figure quoted in receipt003's explanation is a real rule (`ruleitem010`) and not
+  something the sample text invented.
+- **Existing demo accounts keep the old data** until the visitor presses "รีเซ็ตข้อมูลตัวอย่าง" on
+  `projects.html`; `demo-starter.js` only seeds an account that has no project yet.
+- 244 tests pass. Deployed to the demo site.
+
+## The signed-in home page shows the user's own figures — 2026-12-11
+
+- **The owner's words: the login page looks good but the pages inside look empty.** The diagnosis
+  is not decoration — `index.html` was a brochure. A signed-in home page that says nothing about
+  *you* is the emptiness. The build's Swiss discipline already calls for numerals as composition
+  elements; the home page is where the user's own numbers belong.
+- **`app/js/home-summary.js` (new)** fills `#homeSummary` on `index.html`: four `.stat-tile`
+  figures (projects, receipts checked, passed, still to handle), then a `.bar-row` breakdown of
+  the four statuses with counts, then the total of the receipts checked. **No new CSS class** —
+  `.stat-tile` and `.bar-row` already existed for the admin dashboard.
+  - Reads the user's own `users/{uid}/projects` and the `receipts` collection group filtered by
+    `ownerUserId`, which is the query `receipts.js` already has an index for.
+  - An account with no projects gets the first-step banner instead of four zeroes.
+  - A failed read hides the block and logs a warning: the home page does not depend on it, and an
+    error banner there would scare a user for nothing.
+- **Caught a markup bug by measuring, again.** The bars rendered as empty tracks: I had used
+  `<span>` for `.bar-row__track`/`__fill`, and `width`/`height` do not apply to inline elements,
+  so the fill measured 0px inside a 664px track. `admin-dashboard.js` uses `<div>` — matched it.
+- **The Q&A widget's suggestion chips ate the panel.** Four long questions wrapped to three rows
+  above the compose box, leaving very little for the conversation. Now three chips with short
+  labels (`{ label, question }` — the full question is still what gets asked), and they hide
+  themselves the moment the first question is sent, giving the whole panel back to the answer.
+- Checked at 1440 with a stubbed Firestore (deleted afterwards), including the first-question
+  transition. 244 tests pass. Deployed to the demo site.
+
+## Coloured rail, section dividers, tinted key column — 2026-12-11
+
+- **The owner asked for the nav rail to be coloured like the login page**, the content to stay
+  clean but be divided more clearly, and a faint tint on a table's important column.
+- **Rail:** `.proto-bar` now uses `--color-pane`, the gradient from the auth pages' left pane.
+  Nothing new entered the palette — the one committed colour field is simply used in a second
+  place. Everything that sat on the white rail had to flip: brand and labels to white, brand mark
+  to a white circle with accent-deep glyph, the active item to a solid white pill (highest
+  contrast available on a coloured ground), hover and the theme button to white-alpha overlays.
+  Both the phone top bar and the bottom tab bar follow. **Note for later: a coloured rail was
+  tried on 2026-11-15 and rejected as ทึบ; that one was a flat indigo fill. This one reuses the
+  gradient the owner picked for the login page.**
+- **Dividers:** a hairline above every `h2` that is a section's own first child. Headings inside
+  cards are untouched, since the card already divides.
+- **Tinted column:** `คงเหลือ` on the estimate table carries `--color-accent-soft`, header cell
+  included. It survives `:hover` (otherwise the column flickers as the mouse crosses rows) and is
+  removed below 600px, where the table is stacked cards and one tinted row would read as selected.
+- Checked at 1440 and 390, light and dark, with a non-default accent, using a preview that loads
+  the real `nav.js`. 244 tests pass. Deployed to the demo site.
+
+## Rail depth, lighter column tint — 2026-12-11 (owner's second pass)
+
+- **"ตรงข้างๆกำลังดีแต่อยากเพิ่มมิติ แต่ตรงตารางหนาไป".**
+- **Depth** is three shadows, no new colour and no second gradient: the rail casts
+  `14px 0 34px -22px` onto the page (downward on phones, where it is a top bar), and the white
+  active pill gets `0 3px 10px -4px` so it looks like it rests on the rail instead of being cut
+  out of it.
+- **The column tint went from solid to translucent**, `color-mix(..., var(--color-accent) 8%,
+  transparent)`. The first version used `--color-accent-soft` mixed with the card colour, and
+  measuring it showed why that was wrong as well as heavy: on a group row (which has a grey
+  `--color-surface` background) the solid tint came out *lighter* than the cells either side —
+  oklch 98.3% against 97.8% — so that cell read as a gap, not a highlight. A translucent fill
+  tints whatever is behind it, so the column now reads as one continuous band through the head,
+  the group rows and the line rows alike.
+- Checked at 1440 and 390, light and dark, no console errors. 244 tests pass. Deployed to the
+  demo site.
+
+## Pastel accent, wider gradient, coloured table heads — 2026-12-11
+
+- **Default accent** moved from indigo `h238 c0.13` to a softer `h243 c0.088` — chroma down a
+  third, which is what reads as pastel. **Lightness per step is unchanged**, because
+  `--color-accent` sits at 53% L precisely so white text on a primary button clears 4.5:1; a
+  genuinely pale accent would fail that. The pastel therefore shows in the light UI (buttons,
+  chips, tints) while the rail and auth pane stay deep — they carry white text and have no choice.
+- **`--color-pane` has a much wider lightness sweep** in both themes: 53%→36% (was 51%→43%),
+  with a mid stop. **The hue sweep stayed narrow on purpose.** A first attempt at 40° looked like
+  two different colours at the two ends of a wide element; 18° deepens without changing colour.
+- **`.admin-table th` is now the shell's colour** with white text — a flat mid tone rather than
+  the gradient, for the same reason.
+- **The highlighted column no longer cuts rows.** It was a `background` on the cell, which
+  replaced whatever the row had: on hover the row's highlight stopped dead at that column, and on
+  a group row the tint came out lighter than its neighbours. It is now an inset box-shadow
+  overlay, so the row's own background runs underneath it unbroken. On the coloured head the
+  overlay is white instead of accent, so the column reads from the head down.
+- Checked at 1440, light and dark. 244 tests pass. Deployed to the demo site.
+
+## The admin pages, finally rendered — 2026-12-11
+
+- The owner made their account an admin, so these two pages were in reach at last. I still cannot
+  sign in, so `admin-dashboard.html` was rendered with an in-memory Firestore stub (four
+  synthetic receipts across two projects and two researchers) driving the **real**
+  `admin-dashboard.js`. The stub file was deleted afterwards.
+- **Live rule set is now 2570.9**, confirmed by the owner: the "ห้ามถัว" box is ticked on
+  ค่าที่พัก (โรงแรม) in the rule editor, which only happens if `seedRules()` wrote. Live
+  Firestore had been three revisions behind since 2026-11-25, so until today the app was averaging
+  travel, demanding inspection photos on every purchase whatever the date, still requiring
+  committee pre-approval, and still capping computer/office supplies per receipt.
+- **Fixed on the dashboard:** `#receiptTable` has ten columns and was being squeezed into its
+  container, which left "วันที่อัปโหลด" broken across three lines in a 58px column. (`#receiptTable
+  th` deliberately sets `white-space: normal` — that is not the bug.) It now has
+  `min-width: 1120px` and scrolls inside the wrapper that already had `overflow-x: auto`.
+- **Left alone on the dashboard:** the three summary tiles sit in a `grid-3` above four status
+  tiles in a `grid-4`, so the two rows do not share column edges, and the four status tiles repeat
+  the numbers in the "แยกตามสถานะ" bars directly below them. Both are taste calls on an admin-only
+  page the owner is the sole user of, and removing the tiles would be removing content.
+- **`fund-sources.js`'s `ri-*` classes are JavaScript hooks, not missing styles.** Eight of them
+  have no CSS, which looked alarming; reading the code shows they exist only for
+  `querySelector` when the form is read, and the controls are sized by inline `flex` and the
+  global input rules. Nothing to fix. Noted here so the next person does not chase it either.
+- 244 tests pass. Deployed to the demo site.
+
+## Admin dashboard rebuilt — 2026-12-11
+
+- The owner's verdict on it was "ไม่สวยเลย". The two faults were the ones already noted and left
+  alone the day before, so they got fixed properly this time.
+- **One row of four tiles instead of three then four.** The old top row was
+  `grid-3` above a `grid-4`, so no column edge lined up. The third tile also crammed two numbers
+  into one value as "2 / 2" ("นักวิจัย / โครงการที่มีใบเสร็จ"). Split into two tiles — researchers
+  and projects — which fills a `grid-4` with real figures and makes both readable.
+- **The four status tiles are gone.** They printed the same four counts as the status bars
+  immediately below them. The bars stay (they carry proportion as well as count) and the section
+  is now titled สถานะใบเสร็จทั้งระบบ. Nothing was lost but the repetition.
+- **Category and fund source sit side by side** in a `grid-2` under one heading, instead of two
+  full-width cards stacked. Shorter page, and the two small breakdowns read as a pair.
+- Rendered with an in-memory Firestore stub (five synthetic receipts, two projects, two
+  researchers) driving the real `admin-dashboard.js`; checked at 1440 and 390. Stub deleted.
+  244 tests pass. Deployed to the demo site.

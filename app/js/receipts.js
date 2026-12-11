@@ -107,8 +107,10 @@ function receiptCardHtml(receiptPath, receipt, files, projectName) {
       '<div class="receipt-card__status">' +
         '<span class="chip-status ' + chipClass + '">' + esc(receipt.status || "ไม่ทราบสถานะ") + '</span>' +
       '</div>' +
-      reviseLinkHtml(receiptPath, receipt) +
-      '<button type="button" class="btn btn-ghost btn-sm" data-action="delete-receipt">ลบ</button>' +
+      '<div class="receipt-card__actions">' +
+        reviseLinkHtml(receiptPath, receipt) +
+        '<button type="button" class="btn btn-ghost btn-sm" data-action="delete-receipt">ลบ</button>' +
+      '</div>' +
     '</div>';
 
   html += filesHtml(files);

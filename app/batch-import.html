@@ -66,14 +66,23 @@
         <input class="dropzone__input" type="file" id="scanFiles" accept=".pdf,.jpg,.jpeg,.png" multiple>
         <div class="dropzone__icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 18a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.6-1.7A4 4 0 0 0 6.5 15"></path><polyline points="12 12 12 21"></polyline><polyline points="8.5 15.5 12 12 15.5 15.5"></polyline></svg></div>
         <h2 style="margin:0;">ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</h2>
-        <p class="text-body" style="margin:0;text-align:center;">ต้องเปิด OCR ในเครื่อง (research/ocr/server.py) ไว้ก่อน</p>
+        <p class="text-body" style="margin:0;text-align:center;">รองรับไฟล์ชนิด .pdf, .jpg และ .png</p>
       </label>
       <div id="fileStatus" class="text-small" style="margin-top:8px;"></div>
-      <div class="row row-align-center" style="gap:8px;margin-top:8px;">
-        <button type="button" class="btn btn-secondary btn-sm" id="connectDriveButton">เชื่อมต่อ Google Drive</button>
-        <span id="driveConnectStatus" class="text-small"></span>
+
+      <div class="field-step">
+        <p class="field-step__title">ต้องเปิดโปรแกรม OCR ในเครื่องไว้ก่อน</p>
+        <p class="help-text">หน้านี้อ่านเอกสารด้วยโปรแกรมที่ติดตั้งในเครื่องคุณเอง ไฟล์จึงไม่ออกนอกเครื่องตอนอ่าน ถ้ายังไม่ได้เปิด ระบบจะไม่ยอมให้นำเข้า (สั่งเปิดที่ <code>research/ocr/server.py</code>)</p>
       </div>
-      <p class="help-text">ไฟล์ต้นฉบับจะถูกอัปโหลดไปเก็บที่ Google Drive ของคุณ ใบเสร็จทุกรายการที่ได้จากไฟล์นี้จะลิงก์กลับไปที่ไฟล์เดียวกันพร้อมเลขหน้า</p>
+
+      <div class="field-step">
+        <p class="field-step__title">ต้องเชื่อมต่อ Google Drive ก่อนนำเข้า</p>
+        <p class="help-text">ไฟล์ต้นฉบับจะถูกเก็บไว้ใน Google Drive ของคุณเอง ใบเสร็จทุกรายการที่ได้จากไฟล์นี้จะลิงก์กลับไปที่ไฟล์เดียวกันพร้อมเลขหน้า</p>
+        <div class="row row-align-center" style="gap:12px;">
+          <button type="button" class="btn btn-secondary btn-md" id="connectDriveButton">เชื่อมต่อ Google Drive</button>
+          <span id="driveConnectStatus" class="text-small"></span>
+        </div>
+      </div>
     </div>
 
     <div class="card" id="privacyConsentCard" style="display:none;">
@@ -94,6 +103,7 @@
   <section id="progressSection" class="section" hidden>
     <div class="card">
       <p class="text-body" id="progressText" aria-live="polite">กำลังเริ่ม...</p>
+      <div class="progress-indeterminate" aria-hidden="true"><span></span></div>
     </div>
   </section>
 

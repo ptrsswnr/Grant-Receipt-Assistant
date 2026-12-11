@@ -314,7 +314,7 @@ var SAMPLE_VENDORS = [
       .concat([{ value: "all", label: "ทุกใบรวมกันเป็นค่าใช้จ่ายเดียว (รวม " + baht(sum) + ")" }]);
     optionsBox.innerHTML = choices.map(function (c, i) {
       return '<label class="row row-align-center" style="gap:8px; cursor:pointer; margin-bottom:6px;">' +
-        '<input type="radio" name="multiReceiptChoice" value="' + esc(c.value) + '" style="width:auto; flex:0 0 auto;"' + (i === 0 ? " checked" : "") + '>' +
+        '<input type="radio" name="multiReceiptChoice" value="' + esc(c.value) + '"' + (i === 0 ? " checked" : "") + '>' +
         '<span class="text-body">' + esc(c.label) + '</span></label>';
     }).join("");
     warning.style.display = "none";
@@ -493,6 +493,12 @@ var SAMPLE_VENDORS = [
     // โหมดสาธิตไม่เก็บไฟล์ขึ้น Drive จึงซ่อนปุ่มเชื่อมต่อไว้กันสับสน และบอกตามตรงว่าไฟล์ไม่ถูกเก็บไว้
     var driveConnectRow = document.getElementById("driveConnectRow");
     if (driveConnectRow) driveConnectRow.style.display = "none";
+    var driveStep = document.getElementById("driveStep");
+    if (driveStep) {
+      driveStep.classList.remove("field-step");
+      var driveStepTitle = driveStep.querySelector(".field-step__title");
+      if (driveStepTitle) driveStepTitle.remove();
+    }
     var driveHelpText = document.getElementById("driveHelpText");
     if (driveHelpText) {
       driveHelpText.textContent = "โหมดสาธิต: ไฟล์ที่แนบจะถูกส่งให้ AI อ่านเพื่อตรวจ แต่ไม่ถูกเก็บไว้ที่ไหน — กรุณาใช้เอกสารสมมติเท่านั้น" +

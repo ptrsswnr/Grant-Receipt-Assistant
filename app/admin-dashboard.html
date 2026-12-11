@@ -40,7 +40,7 @@
     <div id="dashboard-content" style="display:none;">
 
       <div class="section">
-        <div class="grid-3">
+        <div class="grid-4">
           <div class="stat-tile">
             <div class="stat-tile__value" id="statTotalReceipts">-</div>
             <div class="stat-tile__label">ใบเสร็จทั้งหมด</div>
@@ -51,45 +51,32 @@
           </div>
           <div class="stat-tile">
             <div class="stat-tile__value" id="statResearchers">-</div>
-            <div class="stat-tile__label">นักวิจัย / โครงการที่มีใบเสร็จ</div>
+            <div class="stat-tile__label">นักวิจัยที่ส่งใบเสร็จ</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile__value" id="statProjects">-</div>
+            <div class="stat-tile__label">โครงการที่มีใบเสร็จ</div>
           </div>
         </div>
       </div>
 
       <div class="section">
-        <div class="grid-4">
-          <div class="stat-tile">
-            <div class="stat-tile__value stat-tile__value--pass" id="statPass">-</div>
-            <div class="stat-tile__label">ผ่าน</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-tile__value stat-tile__value--fix" id="statFix">-</div>
-            <div class="stat-tile__label">ต้องแก้ไข</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-tile__value stat-tile__value--approval" id="statApproval">-</div>
-            <div class="stat-tile__label">ต้องชี้แจง/ขออนุมัติ</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-tile__value stat-tile__value--reject" id="statReject">-</div>
-            <div class="stat-tile__label">ไม่เข้าเงื่อนไข</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="section">
-        <h2>แยกตามสถานะ</h2>
+        <h2>สถานะใบเสร็จทั้งระบบ</h2>
         <div class="card" id="statusBreakdown"></div>
       </div>
 
       <div class="section">
-        <h2>แยกตามหมวดค่าใช้จ่าย</h2>
-        <div class="card" id="categoryBreakdown"></div>
-      </div>
-
-      <div class="section">
-        <h2>แยกตามแหล่งทุน</h2>
-        <div class="card" id="fundSourceBreakdown"></div>
+        <h2>แยกตามหมวดและแหล่งทุน</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>หมวดค่าใช้จ่าย</h3>
+            <div id="categoryBreakdown"></div>
+          </div>
+          <div class="card">
+            <h3>แหล่งทุน</h3>
+            <div id="fundSourceBreakdown"></div>
+          </div>
+        </div>
       </div>
 
       <div class="section">

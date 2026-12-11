@@ -64,11 +64,11 @@
         <fieldset class="field" style="border:0;padding:0;margin:16px 0 0;">
           <legend style="font-weight:600;margin-bottom:8px;">ไฟล์ที่จะอัปโหลดรอบนี้</legend>
           <label class="row row-align-center" style="gap:8px;cursor:pointer;margin-bottom:8px;">
-            <input type="radio" name="revisionMode" value="append" checked style="width:auto;flex:0 0 auto;">
+            <input type="radio" name="revisionMode" value="append" checked>
             <span><strong>เพิ่มเอกสารที่ขาด</strong> — ไฟล์เดิมยังใช้อยู่ ตรวจรวมกับไฟล์ใหม่ (ยอดเงิน วันที่ หมวด ร้านค้าใช้ของเดิม)</span>
           </label>
           <label class="row row-align-center" style="gap:8px;cursor:pointer;">
-            <input type="radio" name="revisionMode" value="replace" style="width:auto;flex:0 0 auto;">
+            <input type="radio" name="revisionMode" value="replace">
             <span><strong>แทนที่ทั้งชุด</strong> — ใช้ไฟล์ใหม่อย่างเดียว อ่านยอดเงิน วันที่ หมวด ร้านค้าใหม่ (ไฟล์เดิมเก็บไว้ในประวัติ)</span>
           </label>
         </fieldset>
@@ -92,11 +92,14 @@
           <p class="text-body" style="margin:0;text-align:center;">รองรับไฟล์ชนิด .jpg, .png และ .pdf เท่านั้น</p>
         </label>
         <div id="fileStatus" class="text-small" style="margin-top:8px;"></div>
-        <div class="row row-align-center" id="driveConnectRow" style="gap:8px;margin-top:8px;">
-          <button type="button" class="btn btn-secondary btn-sm" id="connectDriveButton">เชื่อมต่อ Google Drive</button>
-          <span id="driveConnectStatus" class="text-small"></span>
+        <div class="field-step" id="driveStep">
+          <p class="field-step__title">ต้องเชื่อมต่อ Google Drive ก่อนแนบไฟล์</p>
+          <p class="help-text" id="driveHelpText">ไฟล์ที่แนบจะถูกเก็บไว้ใน Google Drive ของคุณเอง ถ้ายังไม่ได้เชื่อมต่อ ระบบจะไม่ยอมให้ส่งตรวจ</p>
+          <div class="row row-align-center" id="driveConnectRow" style="gap:12px;">
+            <button type="button" class="btn btn-secondary btn-md" id="connectDriveButton">เชื่อมต่อ Google Drive</button>
+            <span id="driveConnectStatus" class="text-small"></span>
+          </div>
         </div>
-        <p class="help-text" id="driveHelpText">ไฟล์ที่แนบจะถูกอัปโหลดไปเก็บที่ Google Drive ของคุณ (ต้องกดเชื่อมต่อก่อนถ้าจะแนบไฟล์จริง)</p>
       </div>
 
       <div class="field">
@@ -131,6 +134,7 @@
     <div id="aiProcessing" class="section">
       <div class="card">
         <p class="text-body" id="aiProcessingText">กำลังอ่านข้อมูลจากใบเสร็จ...</p>
+        <div class="progress-indeterminate" aria-hidden="true"><span></span></div>
       </div>
     </div>
 

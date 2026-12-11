@@ -180,7 +180,7 @@
   function renderCurrent() {
     groupReceipts();
     if (linesSnap.empty) {
-      currentBudget.innerHTML = '<p class="text-body">ยังไม่ได้นำเข้าประมาณการ — นำเข้าจากไฟล์ด้านล่างก่อน แล้วจึงอัปโหลดใบเสร็จได้</p>' + unlinkedHtml();
+      currentBudget.innerHTML = '<div class="banner banner--info"><p class="text-body">ยังไม่ได้นำเข้าประมาณการ — นำเข้าจากไฟล์ด้านล่างก่อน แล้วจึงอัปโหลดใบเสร็จได้</p></div>' + unlinkedHtml();
       return;
     }
     // data-label ใช้ตอนจอแคบ: style.css แปลงแต่ละแถวเป็นการ์ดที่มีป้ายกำกับตัวเลขทุกช่อง

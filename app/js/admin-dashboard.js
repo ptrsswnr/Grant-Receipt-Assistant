@@ -108,12 +108,8 @@
 
     document.getElementById("statTotalReceipts").textContent = rows.length.toLocaleString("th-TH");
     document.getElementById("statTotalAmount").textContent = totalAmount.toLocaleString("th-TH", { minimumFractionDigits: 2 });
-    document.getElementById("statResearchers").textContent =
-      Object.keys(researcherIds).length + " / " + Object.keys(projectKeys).length;
-    document.getElementById("statPass").textContent = statusCounts["ผ่าน"] || 0;
-    document.getElementById("statFix").textContent = statusCounts["ต้องแก้ไข"] || 0;
-    document.getElementById("statApproval").textContent = statusCounts["ต้องชี้แจง/ขออนุมัติ"] || 0;
-    document.getElementById("statReject").textContent = statusCounts["ไม่เข้าเงื่อนไข"] || 0;
+    document.getElementById("statResearchers").textContent = Object.keys(researcherIds).length.toLocaleString("th-TH");
+    document.getElementById("statProjects").textContent = Object.keys(projectKeys).length.toLocaleString("th-TH");
 
     return statusCounts;
   }

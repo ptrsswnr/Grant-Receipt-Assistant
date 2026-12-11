@@ -15,11 +15,11 @@
 (function () {
   var MAX_HISTORY = 8; // จำนวนข้อความย้อนหลังที่ส่งกลับไปให้โมเดล (กันโปรมต์ยาวเกินจำเป็น)
 
+  // label = ข้อความบนปุ่ม (สั้นให้พอดีบรรทัด), question = คำถามจริงที่ส่งให้ AI
   var SUGGESTIONS = [
-    "ซื้อวัสดุสำนักงานต้องแนบเอกสารอะไรบ้าง",
-    "ค่าที่พักเบิกได้คืนละเท่าไร",
-    "ใบกำกับภาษีต้องออกในนามใคร",
-    "ตรา “จ่ายแล้ว” กับ “ตรวจรับพัสดุ” ต่างกันยังไง",
+    { label: "ซื้อวัสดุ แนบอะไรบ้าง", question: "ซื้อวัสดุสำนักงานต้องแนบเอกสารอะไรบ้าง" },
+    { label: "ค่าที่พักคืนละเท่าไร", question: "ค่าที่พักเบิกได้คืนละเท่าไร" },
+    { label: "ใบกำกับภาษีออกในนามใคร", question: "ใบกำกับภาษีต้องออกในนามใคร" },
   ];
 
   var SYSTEM_RULES = [
@@ -134,6 +134,8 @@
   }
 
   async function ask(question) {
+    var suggestions = document.getElementById("qaBotSuggestions");
+    if (suggestions) suggestions.hidden = true;
     addMessage("user", question);
     input.value = "";
     var pending = addMessage("bot", "กำลังค้นระเบียบ...");
@@ -167,7 +169,10 @@
     toggleButton.className = "qa-fab";
     toggleButton.id = "qaBotToggle";
     toggleButton.setAttribute("aria-label", "เปิดผู้ช่วยถามตอบเรื่องการเตรียมใบเสร็จ");
-    toggleButton.innerHTML = '<span aria-hidden="true">💬</span><span class="qa-fab__label">ถามเรื่องเอกสาร</span>';
+    toggleButton.innerHTML =
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M21 14a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2Z"/><path d="M8 9h8M8 12.5h5"/></svg>' +
+      '<span class="qa-fab__label">ถามเรื่องเอกสาร</span>';
 
     panel = document.createElement("section");
     panel.className = "qa-panel";
@@ -177,12 +182,14 @@
     panel.innerHTML =
       '<header class="qa-panel__head">' +
         "<h2>ถามเรื่องการเตรียมใบเสร็จ</h2>" +
-        '<button type="button" class="qa-panel__close" id="qaBotClose" aria-label="ปิดหน้าต่างถามตอบ">✕</button>' +
+        '<button type="button" class="qa-panel__close" id="qaBotClose" aria-label="ปิดหน้าต่างถามตอบ">' +
+          '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+            '<path d="M18 6 6 18M6 6l12 12"/></svg></button>' +
       "</header>" +
       '<div class="qa-panel__messages" id="qaBotMessages"></div>' +
       '<div class="qa-panel__suggestions" id="qaBotSuggestions"></div>' +
       '<div class="qa-panel__compose">' +
-        '<textarea id="qaBotInput" rows="2" placeholder="พิมพ์คำถาม เช่น ค่าอาหารประชุมเบิกได้หัวละเท่าไร"></textarea>' +
+        '<textarea id="qaBotInput" rows="2" placeholder="พิมพ์คำถามที่นี่"></textarea>' +
         '<button type="button" class="btn btn-primary btn-md" id="qaBotSend">ถาม</button>' +
       "</div>" +
       '<p class="qa-panel__note">ตอบจากระเบียบที่บันทึกไว้ในระบบนี้เท่านั้น ไม่ใช่คำวินิจฉัยของเจ้าหน้าที่การเงิน</p>';
@@ -195,12 +202,12 @@
     sendButton = document.getElementById("qaBotSend");
 
     var suggestionBox = document.getElementById("qaBotSuggestions");
-    SUGGESTIONS.forEach(function (text) {
+    SUGGESTIONS.forEach(function (s) {
       var chip = document.createElement("button");
       chip.type = "button";
       chip.className = "qa-chip";
-      chip.textContent = text;
-      chip.addEventListener("click", function () { ask(text); });
+      chip.textContent = s.label;
+      chip.addEventListener("click", function () { ask(s.question); });
       suggestionBox.appendChild(chip);
     });
 
