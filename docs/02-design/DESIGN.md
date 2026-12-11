@@ -257,6 +257,69 @@ status hues, it never reads as a status. Never reach for a `.chip-status--*` cla
 something that is not one of the five statuses — "AI suggestion" used to carry
 `chip-status--pass` and sat a few pixels from the real verdict chip.
 
+**Icons are inline SVG, never emoji or a text glyph.** `nav.js` sets the house style:
+24px viewBox, `fill="none"`, `stroke="currentColor"`, 1.8 stroke width, round caps. The Q&A
+widget used 💬 for its floating button and ✕ for close; both drew differently on each platform
+and neither took the surrounding text colour, so neither followed the accent in dark mode.
+
+**`.field-step`** marks a step the user must complete before the form will go through — so far
+only connecting Google Drive before attaching files. Accent-soft fill, accent-200 hairline, a
+600-weight title, then the help text, then the control at `btn-md`. Reach for it only when the
+page genuinely refuses to continue without that step; an optional extra stays a plain control.
+
+**`.progress-indeterminate`** is the waiting state for work whose length is unknown — OCR on a
+multi-page file, an LLM verdict. A 6px track with a 40% accent bar sliding across it, 1.4s. It
+carries `aria-hidden` (the text above it is already `aria-live`), and under
+`prefers-reduced-motion` the bar stops and fills the track at 45% opacity. Use it wherever a step
+can run past a couple of seconds; a card with one static line of text reads as frozen.
+
+**Radios and checkboxes are both 20px with `accent-color`.** Radios had no rule at all until
+2026-12-11 and fell back to the browser's own control.
+
+**A label that is also a `.row` keeps `display: flex`.** `.field label` sets `display: block`
+and wins over `.row` by source order, which silently kills the row's `gap` — the control ends up
+touching its text. `.field label.row` restores flex and drops the label weight to 500.
+
+**The side rail carries `--color-pane`** (2026-12-11), the same gradient as the auth pages'
+left pane and the receipts list. So the one committed colour field now frames every screen
+instead of appearing once. On it: white brand and labels, a white circle for the brand mark, a
+white pill with `--color-accent-deep` text for the current page, and white-alpha overlays for
+hover and the theme button — never `--color-accent-soft`, which disappears against a coloured
+ground. The phone layout colours both the top bar and the bottom tab bar the same way.
+*An earlier attempt at a coloured rail (indigo, 2026-11-15) was rejected as too heavy; this one
+holds because it reuses the gradient the owner already approved rather than a flat dark fill.*
+
+**`.page-shell .section > h2:first-child` takes a hairline above it.** Sections used to be
+separated by space alone. A heading already inside a `.card` does not get the rule — the card is
+the division.
+
+**One column of a table may carry a translucent accent**, when that column is the one the page
+exists to answer: on the estimate table it is คงเหลือ, at
+`color-mix(in oklch, var(--color-accent) 8%, transparent)`. It must be translucent, not a solid
+tint — the column crosses white line rows, the grey group rows and the grey table head, and a
+solid fill turns the cell on a grey row *lighter* than its neighbours, which reads as a hole
+rather than a highlight. The tint stays through `:hover` so the column does not flicker, and it
+is dropped below 600px where the table becomes stacked cards and one tinted row would read as
+selected.
+
+**The rail casts a shadow and the active pill sits on it.** Depth on the shell comes from
+shadows, never from a second gradient or a border: `14px 0 34px -22px` from the rail onto the
+page, `0 10px 26px -20px` downward on phones where the rail is a top bar, and a small
+`0 3px 10px -4px` under the white active pill so it reads as resting on the rail rather than
+punched through it.
+
+**Table heads carry the shell's colour** — `.admin-table th` is
+`oklch(45% calc(var(--accent-c) * 1.04) var(--accent-h))` with white text, a flat tone, not the
+gradient. The gradient belongs to tall surfaces (rail, auth pane); across a 1440px table head a
+hue sweep reads as two different colours at the two ends.
+
+**A highlighted column is an overlay, never a background.**
+`box-shadow: inset 0 0 0 999px color-mix(in oklch, var(--color-accent) 7%, transparent)` leaves
+the row's own background showing through underneath, so the row still reads as one band across
+the table — including on hover and on the grey group rows. Writing `background` on the cell cuts
+the row in two at that column. On the coloured head the same trick uses a 13% white overlay,
+since an accent tint is invisible there.
+
 ### Night mode
 `:root[data-theme="dark"]` sets `color-scheme: dark` and replaces the token values without renaming any token:
 - **Surfaces:** slate around hue 255. The page ground is 19% L, sunken fills sit lower at 16.5%, and cards rise to 23.5%. The shell is 21.5%.

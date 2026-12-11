@@ -28,8 +28,8 @@
      Every accent token is computed from one hue + chroma pair, so the user-selectable accent
      (html[data-accent], set by js/theme.js) only swaps --accent-h / --accent-c. Lightness per
      step is fixed, which keeps white-on-accent contrast the same for every accent. */
-  --accent-h: 238;
-  --accent-c: 0.13;
+  --accent-h: 243;
+  --accent-c: 0.088;
   --color-rail: #ffffff;
   --color-rail-2: var(--color-bg);
   --color-rail-text: var(--color-text-2);
@@ -42,9 +42,10 @@
   --color-on-accent: #ffffff;                                      /* text on a solid accent fill */
   /* the one committed colour field: the receipts list pane and brand mark. White text on it must reach 4.5:1 end to end,
      so its overlays darken rather than lighten */
-  --color-pane: linear-gradient(165deg,
-    oklch(51% calc(var(--accent-c) * 0.96) calc(var(--accent-h) - 14)),
-    oklch(43% calc(var(--accent-c) * 0.92) calc(var(--accent-h) + 6)));
+  --color-pane: linear-gradient(162deg,
+    oklch(53% calc(var(--accent-c) * 1.16) calc(var(--accent-h) - 10)),
+    oklch(45% calc(var(--accent-c) * 1.04) var(--accent-h)) 52%,
+    oklch(36% calc(var(--accent-c) * 0.9) calc(var(--accent-h) + 8)));
   --shadow-accent: 0 1px 2px oklch(30% 0.06 var(--accent-h) / 0.2), 0 8px 18px -10px oklch(45% var(--accent-c) var(--accent-h) / 0.7);
 
   /* accent ramp — kept under the old accent-NNN names (light → dark) */
@@ -185,9 +186,10 @@
   --color-accent-soft: oklch(30% calc(var(--accent-c) * 0.5) var(--accent-h));
   --color-accent-ring: oklch(55% calc(var(--accent-c) * 0.85) var(--accent-h));
   --color-on-accent: oklch(17% 0.03 var(--accent-h));
-  --color-pane: linear-gradient(165deg,
-    oklch(50% calc(var(--accent-c) * 0.92) calc(var(--accent-h) - 14)),
-    oklch(40% calc(var(--accent-c) * 0.85) calc(var(--accent-h) + 6)));
+  --color-pane: linear-gradient(162deg,
+    oklch(52% calc(var(--accent-c) * 1.12) calc(var(--accent-h) - 10)),
+    oklch(43% calc(var(--accent-c) * 1.0) var(--accent-h)) 52%,
+    oklch(33% calc(var(--accent-c) * 0.88) calc(var(--accent-h) + 8)));
   --shadow-accent: 0 1px 2px oklch(0% 0 0 / 0.4), 0 8px 18px -10px oklch(60% var(--accent-c) var(--accent-h) / 0.45);
 
   --color-accent-100: oklch(26% calc(var(--accent-c) * 0.3) var(--accent-h));
@@ -575,6 +577,10 @@ a.card:hover { box-shadow: var(--shadow-lg); transform: translateY(-2px); color:
 }
 fieldset.field > legend { padding: 0 6px; margin-left: -6px; }
 .field label:has(> input[type="checkbox"]) { font-weight: 500; font-size: 15px; cursor: pointer; }
+/* ป้ายที่เป็นแถว (.row) ต้องคงเป็น flex — .field label ด้านบนบังคับ display:block ทับ .row อยู่
+   ผลคือ gap ไม่ทำงาน ปุ่มตัวเลือกวงกลมเลยไปติดกับข้อความ (เจอตอนดูกล่อง "ไฟล์นี้มีใบเสร็จมากกว่าหนึ่งใบ") */
+.field label.row { display: flex; flex-wrap: nowrap; font-weight: 500; }
+.field label.row > span { min-width: 0; } /* ให้ข้อความยาวตัดบรรทัดในคอลัมน์ตัวเอง ไม่ใช่ตกลงไปใต้ปุ่ม */
 
 .field .help-text { font-size: 14.5px; line-height: 1.55; color: var(--color-text-3); margin-top: 6px; }
 
@@ -806,6 +812,7 @@ input[disabled], select[disabled] { opacity: 0.5; }
 
 .receipt-card {
   display: flex;
+  flex-wrap: wrap; /* แถวปุ่ม (.receipt-card__actions) ต้องตกลงมาบรรทัดใหม่ได้ทุกความกว้าง */
   align-items: center;
   gap: var(--sp-4);
   background: var(--color-raised);
@@ -828,15 +835,22 @@ input[disabled], select[disabled] { opacity: 0.5; }
   color: var(--color-accent);
 }
 
-.receipt-card__body { flex: 1 1 auto; min-width: 0; }
+.receipt-card__body { flex: 1 1 0; min-width: 0; }
 .receipt-card__amount { font-size: 22px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; color: var(--color-text); }
 .receipt-card__meta { color: var(--color-text-2); font-size: 15px; line-height: 1.55; margin-top: 2px; }
 .receipt-card__title { font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--color-text); margin-bottom: 2px; overflow-wrap: anywhere; }
 .receipt-card__id { font-size: 14px; font-weight: 400; color: var(--color-text-2); white-space: nowrap; }
 .receipt-card__status { flex: 0 0 auto; }
+/* ปุ่มของใบเสร็จอยู่แถวล่างของตัวเอง ไม่ปนกับชิปสถานะ — ชิปเป็นแคปซูลมีขอบ ถ้าวางติดปุ่มจะอ่านเหมือนปุ่ม */
+.receipt-card__actions {
+  flex: 1 0 100%;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-3);
+  margin-top: var(--sp-2); padding-top: var(--sp-3);
+  border-top: 1px solid var(--color-divider);
+}
+.receipt-card__actions:empty { display: none; }
 
 @media (max-width: 560px) {
-  .receipt-card { flex-wrap: wrap; }
   .receipt-card__body { flex-basis: calc(100% - 72px); }
   .receipt-card__status { margin-left: 68px; }
 }
@@ -964,7 +978,14 @@ footer.page-footer {
 
 .admin-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
 .admin-table th, .admin-table td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--color-divider); vertical-align: top; }
-.admin-table th { background: var(--color-surface); color: var(--color-text-2); font-weight: 600; font-size: 15px; white-space: nowrap; }
+.admin-table th {
+  background: oklch(45% calc(var(--accent-c) * 1.04) var(--accent-h));
+  color: #fff;
+  font-weight: 600;
+  font-size: 15px;
+  white-space: nowrap;
+  border-bottom-color: transparent;
+}
 .admin-table th:first-child { border-top-left-radius: var(--radius-sm); }
 .admin-table th:last-child { border-top-right-radius: var(--radius-sm); }
 .admin-table tbody tr:hover td { background: var(--color-row-hover); }
@@ -973,7 +994,10 @@ footer.page-footer {
 /* admin receipt list: many columns — scroll sideways inside its wrapper rather than crushing the explanation */
 #receiptTable { min-width: 940px; }
 #receiptTable th, #receiptTable td { padding: 10px; }
-#receiptTable th { white-space: normal; }
+/* ตารางนี้มี 10 คอลัมน์ ถ้าบีบให้พอดีความกว้าง หัวคอลัมน์จะถูกหั่นเป็นสามบรรทัดในช่องกว้าง 58px
+   ให้ตารางกว้างขั้นต่ำแล้วเลื่อนแนวนอนแทน (กล่องครอบตั้ง overflow-x: auto ไว้อยู่แล้ว) */
+#receiptTable { min-width: 1120px; }
+#receiptTable th { white-space: normal; line-height: 1.35; }
 #receiptTable td:nth-child(3), #receiptTable td:nth-child(5), #receiptTable td:nth-child(6) { min-width: 7em; }
 #receiptTable .chip-status { font-size: 14px; padding: 4px 11px 4px 9px; }
 #receiptTable .explain-row td { padding-top: 0; color: var(--color-text-2); font-size: 15px; line-height: 1.65; white-space: pre-line; }
@@ -1081,10 +1105,10 @@ footer.page-footer {
 }
 .icon-button:hover { background: var(--status-reject-bg); color: var(--status-reject-ink); }
 .icon-button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-.project-card__delete { position: absolute; top: 12px; right: 12px; }
-.project-card__edit { position: absolute; top: 12px; right: 60px; }
+.project-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); }
+.project-card__head h3 { margin-bottom: var(--sp-2); }
+.project-card__tools { flex: 0 0 auto; display: flex; gap: 2px; margin-top: -6px; }
 .project-card__edit:hover { background: var(--color-accent-soft); color: var(--color-text); }
-.project-card h3 { padding-right: 104px; }
 .project-edit { background: var(--color-surface); box-shadow: none; }
 .contract-fields { border: none; padding: 0; margin: 0 0 16px; min-width: 0; }
 .contract-fields legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
@@ -1467,3 +1491,125 @@ footer.page-footer {
 /* ใบเสร็จที่เบิกจากทุนนี้ไม่ได้ จะไม่ถูกนับในยอด "ใช้ไปแล้ว" ของรายการ — บอกไว้ตรงใบนั้น
    ไม่งั้นเห็นตัวเลขในใบแต่ไม่เห็นในยอดรวม แล้วเข้าใจว่าระบบคำนวณพลาด */
 .line-receipt__uncounted { color: var(--status-reject-ink); font-weight: 500; }
+
+/* ขั้นตอนที่ต้องทำก่อนถึงจะไปต่อได้ (เช่น เชื่อมต่อ Google Drive ก่อนแนบไฟล์)
+   เดิมเป็นปุ่มเล็กสีเทาลอยอยู่ใต้ช่องแนบไฟล์ อ่านแล้วเหมือนของเสริมที่ข้ามได้ */
+.field-step {
+  margin-top: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--color-accent-200);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+.field-step__title { margin: 0 0 4px; font-weight: 600; font-size: 15.5px; color: var(--color-text); }
+.field-step .help-text { margin-bottom: var(--sp-3); }
+
+/* ปุ่มปิดกล่องถามตอบใช้ไอคอน SVG แล้ว จัดให้อยู่กลางปุ่ม (ปุ่มลอยมี display อยู่แล้ว ห้ามประกาศซ้ำ
+   เพราะกฎที่มาทีหลังจะไปทับ .qa-fab--open { display:none } ทำให้ซ่อนปุ่มตอนเปิดกล่องไม่ได้) */
+.qa-panel__close { display: inline-flex; align-items: center; justify-content: center; }
+
+/* ชื่อไฟล์/คำสั่งที่แทรกอยู่ในประโยค — ให้อ่านออกว่าเป็นของที่ต้องพิมพ์ตรงตัว ไม่ใช่คำอธิบาย */
+.help-text code {
+  font-family: var(--font-mono); /* ระบบนี้ตั้งใจไม่มีฟอนต์ monospace แยก — ดู --font-mono ด้านบน */
+  font-size: 0.92em;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+}
+
+/* ปุ่มตัวเลือกวงกลม — เดิมไม่มีกฎเลย ใช้ของเบราว์เซอร์ล้วน ทั้งที่ช่องติ๊กถูกจัดไว้แล้วตั้งแต่ต้น */
+input[type="radio"] { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--color-accent); flex: 0 0 auto; }
+
+/* แถบความคืบหน้าแบบไม่รู้เปอร์เซ็นต์ — ใช้ตอนที่ยังบอกไม่ได้ว่าเหลืออีกเท่าไร (อ่าน OCR, รอ AI ตัดสิน)
+   การตรวจหนึ่งใบใช้เวลาหลายสิบวินาที ถ้าไม่มีอะไรขยับ คนจะนึกว่าหน้าค้าง */
+.progress-indeterminate {
+  position: relative;
+  height: 6px;
+  margin-top: var(--sp-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-neutral-200);
+  overflow: hidden;
+}
+.progress-indeterminate > span {
+  position: absolute;
+  top: 0; bottom: 0; left: -40%;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  animation: progress-slide 1.4s ease-in-out infinite;
+}
+@keyframes progress-slide { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .progress-indeterminate > span { animation: none; left: 0; width: 100%; opacity: 0.45; }
+}
+
+/* ช่องวันที่ไม่ต้องกว้างเท่าช่องข้อความ — เนื้อหามันสั้นและความกว้างเต็มแถวทำให้อ่านยากกว่าเดิม */
+.field input[type="date"] { max-width: 260px; }
+
+/* ═══ แถบเมนูเป็นสี เหมือนแผงซ้ายของหน้าล็อกอิน (เจ้าของโปรเจกต์ขอ 2026-12-11) ═══
+   เคยลองแถบสีเข้มมาแล้วเมื่อ 2026-11-15 แล้วเจ้าของบอกว่า "ทึบ" จึงเปลี่ยนเป็นขาว รอบนี้
+   ใช้ไล่สีชุดเดียวกับหน้าล็อกอิน (--color-pane) ซึ่งเจ้าของบอกเองว่าชอบ — ไม่ได้เพิ่มสีใหม่
+   เข้าระบบ แค่ย้ายสีที่มีอยู่แล้วมาใช้อีกที่ ตัวหนังสือกับไอคอนบนแถบจึงต้องเป็นขาว และ
+   สถานะ hover/active ใช้ฝ้าขาวแทนสีพื้นอ่อน เพราะสีพื้นอ่อนจะจมหายไปกับพื้นหลังสี */
+.proto-bar {
+  background: var(--color-pane);
+  border-right: none;
+  color: #fff;
+  box-shadow: 14px 0 34px -22px oklch(28% 0.06 var(--accent-h) / 0.75);
+}
+.proto-bar__brand, .proto-bar__brand:hover { color: #fff; }
+.brand-mark {
+  background: #fff;
+  color: var(--color-accent-deep);
+  box-shadow: 0 6px 14px -6px oklch(28% 0.05 var(--accent-h) / 0.5);
+}
+.proto-bar__nav a { color: oklch(96% 0.012 var(--accent-h)); }
+.proto-bar__nav a .nav-icon { color: oklch(90% 0.025 var(--accent-h)); }
+.proto-bar__nav a:hover { background: oklch(100% 0 0 / 0.16); color: #fff; }
+.proto-bar__nav a:hover .nav-icon { color: #fff; }
+/* เมนูหน้าที่เปิดอยู่เป็นเม็ดสีขาวทึบ ตัวหนังสือสีเน้นเข้ม — คอนทราสต์สูงสุดบนพื้นสี */
+.proto-bar__nav a.active {
+  background: #fff;
+  color: var(--color-accent-deep);
+  box-shadow: 0 3px 10px -4px oklch(25% 0.05 var(--accent-h) / 0.6);
+}
+.proto-bar__nav a.active .nav-icon { color: var(--color-accent-deep); }
+.proto-bar__meta { border-top-color: oklch(100% 0 0 / 0.22); }
+.role-badge { color: oklch(93% 0.012 var(--accent-h)); }
+.role-badge a { color: #fff; }
+.theme-picker__toggle {
+  background: oklch(100% 0 0 / 0.14);
+  border-color: oklch(100% 0 0 / 0.26);
+  color: #fff;
+}
+.theme-picker__toggle:hover { background: oklch(100% 0 0 / 0.22); color: #fff; }
+
+@media (max-width: 959px) {
+  /* จอเล็ก: แถบบนเป็นสี และแถบแท็บล่างใช้สีเดียวกัน จะได้เป็นกรอบเดียวกันทั้งหน้า */
+  .proto-bar { border-bottom: none; box-shadow: 0 10px 26px -20px oklch(28% 0.06 var(--accent-h) / 0.8); }
+  .proto-bar__nav { background: var(--color-pane); border-top: none; }
+}
+
+/* ═══ เนื้อหายังคลีน แต่แบ่งส่วนให้เห็นว่าอะไรจบตรงไหน ═══
+   เส้นบางเหนือหัวข้อระดับ h2 ที่อยู่นอกการ์ด — วิธีเดียวกับที่ใช้คั่นขั้นตอนบนหน้าแรก
+   (หัวข้อที่อยู่ในการ์ดอยู่แล้วไม่โดน เพราะการ์ดทำหน้าที่แบ่งส่วนให้แล้ว) */
+.page-shell .section > h2:first-child {
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--color-divider);
+}
+
+/* ═══ คอลัมน์ "คงเหลือ" มีพื้นจาง ═══
+   เป็นตัวเลขที่คนมองหาก่อนเพื่อนเวลาเปิดหน้าประมาณการ พื้นจางช่วยให้ตาจับคอลัมน์ได้ทันที
+   โดยไม่ต้องเพิ่มเส้นหรือตัวหนา (hover ก็ยังคงสีไว้ ไม่งั้นแถบจะกะพริบตอนเลื่อนเมาส์ผ่าน) */
+.budget-table td[data-label="คงเหลือ"] {
+  box-shadow: inset 0 0 0 999px color-mix(in oklch, var(--color-accent) 7%, transparent);
+}
+/* หัวคอลัมน์อยู่บนพื้นสีแล้ว ฝ้าสีเน้นจะมองไม่เห็น ใช้ฝ้าขาวแทนเพื่อให้คอลัมน์เริ่มตั้งแต่หัวตาราง */
+.budget-table thead th:nth-child(4) {
+  box-shadow: inset 0 0 0 999px oklch(100% 0 0 / 0.13);
+}
+@media (max-width: 600px) {
+  /* จอเล็กตารางกลายเป็นการ์ด แถวเดียวที่มีพื้นสีจะดูเหมือนถูกเลือกไว้ จึงถอดออก */
+  .budget-table td[data-label="คงเหลือ"] { box-shadow: none; }
+}
