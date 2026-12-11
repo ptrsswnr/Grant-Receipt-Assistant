@@ -250,6 +250,13 @@ Each status has four tokens: a soft **bg**, a readable **ink**, a saturated **do
 - **ไม่เข้าเงื่อนไข (reject)**: rose-red, hue 10 to 15. Glyph: cross in a circle. It is also used for the destructive button and error banners.
 - **รอตรวจสอบ (pending)**: neutral grey. Glyph: clock. It is transient only, never a stored status, and is the fallback for any unrecognised status string.
 
+**`.chip-neutral` is the chip for anything that is not a verdict** (so far only the
+"AI suggestion" label on the upload result screen). It is accent-soft on accent-900, so it
+follows the accent picker and, because accent hues are held at least 35 degrees away from the
+status hues, it never reads as a status. Never reach for a `.chip-status--*` class to label
+something that is not one of the five statuses — "AI suggestion" used to carry
+`chip-status--pass` and sat a few pixels from the real verdict chip.
+
 ### Night mode
 `:root[data-theme="dark"]` sets `color-scheme: dark` and replaces the token values without renaming any token:
 - **Surfaces:** slate around hue 255. The page ground is 19% L, sunken fills sit lower at 16.5%, and cards rise to 23.5%. The shell is 21.5%.
@@ -402,6 +409,46 @@ The page's one colour field. It is a sticky gradient panel with 18px corners, wh
 - **Row states:** hover adds black at 8%. The selected row adds black at 16% plus an inset 1.5px white outline at 60%. Keyboard focus shows a white outline.
 
 Choosing a row shows that receipt alone in the detail column. Below 960px the pane disappears and the page falls back to the stacked list.
+
+### Auth Split (login.html, signup.html)
+
+The only two screens seen before sign-in, and the first thing a visitor to the demo
+site meets. A two-column grid (`.auth-split`): the left column (`.auth-pane`) is the
+same committed colour field as the receipts list pane (`--color-pane`) and carries the
+product statement, what the system checks, and the four status chips; the right column
+(`.auth-form-col`) holds the form on `--color-raised`, left-aligned, with no card
+chrome, since a card inside a column reads as a second frame.
+
+- Content in both columns hugs the centre seam (`margin-left: auto` on the pane inner,
+  `margin-right: auto` on the form), leaving the outer margins open.
+- Below 860px the columns stack and the pane becomes the page header, so the `h1` is
+  never lost and the heading order stays h1 → h2.
+- Overlays on the pane **darken** (`oklch(28% ... / 0.42)`), never lighten, so white text
+  keeps its contrast — the same rule the pane carries everywhere else.
+- Thai has no spaces inside words, so the headline wraps phrases in `.nw`
+  (`white-space: nowrap`) and breaks only at the spaces written into the markup.
+- `[data-demo-only]` blocks are hidden by default and revealed by an inline script when
+  `DEMO_CONFIG.enabled` — the research site never shows them.
+
+These pages were centred before 2026-12-11, which was the one place the build broke the
+left-aligned, asymmetric discipline every other page holds.
+### Home sections (index.html)
+
+The signed-in home page is the one place the design system uses **numerals as composition
+elements**, which is part of the Swiss discipline the rest of the build already follows.
+Three classes, all new, none shared with another page:
+
+- `.step-grid` / `.step` / `.step__num` — the three-step sequence. Each step is a 2px
+  `--color-text-3` rule with a 30px tabular numeral under it, set in `--color-accent` so it
+  follows the accent picker. **Use `--color-accent`, not `--color-accent-deep`**: the latter
+  has no dark-mode value and fails contrast on a dark card. The numeral is `aria-hidden`;
+  order is carried by document order and by the `h3` under it.
+- `.check-list` — what the system checks, as a 210px label column against a description
+  column, divided by `--color-divider` hairlines. Lives inside a `.card`.
+- `.status-key` — the four receipt statuses, a `dl` of `div.status-key__row` wrappers
+  (`dl > div > dt + dd` is valid HTML5), 200px chip column against a meaning column.
+
+All three collapse to one column at 720px.
 
 ### Stepper
 A three-step progress line up to 560px wide. Dots are 36px circles.

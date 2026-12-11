@@ -12,6 +12,9 @@
 <script src="js/firebase-config.js" defer></script>
 <script src="js/nav.js" defer></script>
 <script src="js/auth-guard.js" defer></script>
+<script src="js/ai-config.local.js" defer onerror="console.warn('ai-config.local.js not found — ผู้ช่วยถามตอบจะไม่ขึ้น (ดู js/ai-config.example.js)')"></script>
+<script src="js/ai-client.js" defer></script>
+<script src="js/qa-bot.js" defer></script>
 </head>
 <body>
 
@@ -21,49 +24,100 @@
 
   <div class="section text-left-block">
     <h1>Grant Receipt Assistant</h1>
-    <p class="text-body">
-      ผู้ช่วยตรวจสอบใบเสร็จ/หลักฐานการเบิกจ่ายเงินทุนวิจัย สำหรับนักวิจัยที่ไม่มีพื้นฐานด้านการเงิน —
-      อัปโหลดใบเสร็จ ระบบตรวจตามเงื่อนไขทุนให้ทันที พร้อมคำอธิบายผลที่เข้าใจง่าย ก่อนส่งเจ้าหน้าที่การเงินตรวจจริง
+    <p class="home-lede">
+      ผู้ช่วยตรวจใบเสร็จและหลักฐานการเบิกจ่ายเงินทุนวิจัย สำหรับนักวิจัยที่ไม่ได้ทำงานการเงินมาก่อน
+      อัปโหลดเอกสารแล้วระบบตรวจให้ทันที ทั้งตามประมาณการที่อนุมัติไว้และตามระเบียบของแหล่งทุน
+      พร้อมบอกว่าต้องแก้อะไร ก่อนส่งเจ้าหน้าที่การเงินตรวจจริง
     </p>
-    <div class="row" style="margin-top:var(--sp-3);">
-      <a class="btn btn-primary btn-lg" href="new-receipt.html">อัปโหลดใบเสร็จใหม่<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></a>
-      <a class="btn btn-secondary btn-lg" href="receipts.html">ดูใบเสร็จของฉัน</a>
+    <div class="row">
+      <a class="btn btn-primary btn-lg" href="new-receipt.html">อัปโหลดใบเสร็จใหม่<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></a>
+      <a class="btn btn-secondary btn-lg" href="projects.html">โครงการของฉัน</a>
     </div>
   </div>
 
   <div class="section">
-    <h2>ขั้นตอนการใช้งาน</h2>
-    <div class="grid-3">
-      <a class="card" href="new-receipt.html" style="text-decoration:none;">
-        <h3>1. อัปโหลดใบเสร็จ</h3>
-        <p class="text-small">แนบไฟล์หลักฐาน แล้วกรอก/ยืนยันยอดเงิน วันที่ และหมวดค่าใช้จ่ายก่อนส่งตรวจ</p>
-      </a>
-      <a class="card" href="new-receipt.html" style="text-decoration:none;">
-        <h3>2. ระบบตรวจตามเงื่อนไขทุน</h3>
-        <p class="text-small">ระบบประมวลผลตามกฎของทุนวิจัยทันที แล้วสรุปผลเป็นภาษาที่เข้าใจง่าย</p>
-      </a>
-      <a class="card" href="receipts.html" style="text-decoration:none;">
-        <h3>3. ดูผลตรวจ</h3>
-        <p class="text-small">ตรวจสอบสถานะและคำอธิบายผลของใบเสร็จแต่ละรายการที่หน้าใบเสร็จของฉัน</p>
-      </a>
-    </div>
-  </div>
-
-  <div class="section">
-    <h2>ผลตรวจใบเสร็จมี 4 แบบ</h2>
-    <div class="card">
-      <div class="row" style="margin-bottom:var(--sp-3);">
-        <span class="chip-status chip-status--pass">ผ่าน</span>
-        <span class="chip-status chip-status--fix">ต้องแก้ไข</span>
-        <span class="chip-status chip-status--approval">ต้องชี้แจง/ขออนุมัติ</span>
-        <span class="chip-status chip-status--reject">ไม่เข้าเงื่อนไข</span>
+    <h2>ใช้งาน 3 ขั้นตอน</h2>
+    <div class="step-grid">
+      <div class="step">
+        <span class="step__num" aria-hidden="true">01</span>
+        <h3>อัปโหลดเอกสาร</h3>
+        <p>เลือกโครงการ แล้วแนบใบเสร็จพร้อมเอกสารประกอบ รองรับทั้งรูปถ่ายและไฟล์ PDF หลายหน้า</p>
       </div>
-      <p class="text-small">ใบเสร็จแต่ละรายการจะได้ผลใดผลหนึ่ง พร้อมคำอธิบายเหตุผลและสิ่งที่ต้องทำต่อทุกครั้ง ระหว่างที่ระบบกำลังอ่านใบเสร็จจะแสดงเป็น <span class="chip-status chip-status--pending">รอตรวจสอบ</span></p>
+      <div class="step">
+        <span class="step__num" aria-hidden="true">02</span>
+        <h3>ระบบอ่านและตรวจให้</h3>
+        <p>อ่านยอดเงิน วันที่ และร้านค้าจากเอกสารเอง แยกว่าแต่ละไฟล์เป็นเอกสารอะไร แล้วตรวจตามประมาณการและระเบียบของทุน</p>
+      </div>
+      <div class="step">
+        <span class="step__num" aria-hidden="true">03</span>
+        <h3>ดูผลและคำแนะนำ</h3>
+        <p>ได้ผลเป็นหนึ่งในสี่สถานะ พร้อมระบุว่าขาดอะไร อยู่ไฟล์ไหน หน้าไหน และต้องทำอะไรต่อ</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>ระบบตรวจอะไรให้บ้าง</h2>
+    <div class="card">
+      <ul class="check-list">
+        <li>
+          <span class="check-list__what">ระยะเวลาสัญญา</span>
+          <span class="check-list__how">วันที่ในใบเสร็จต้องอยู่ในช่วงสัญญาของโครงการ นับรวมการขยายเวลาแล้ว</span>
+        </li>
+        <li>
+          <span class="check-list__what">ประมาณการที่อนุมัติ</span>
+          <span class="check-list__how">ตัดยอดจากรายการในประมาณการ รวมถึงการถัวเฉลี่ยภายในหมวดตามที่ระเบียบอนุญาต</span>
+        </li>
+        <li>
+          <span class="check-list__what">เพดานตามระเบียบ</span>
+          <span class="check-list__how">เทียบกับอัตราในคู่มือของแหล่งทุน เช่น ค่าที่พักต่อคืน ค่าอาหารต่อคน ค่าน้ำมันต่อกิโลเมตร</span>
+        </li>
+        <li>
+          <span class="check-list__what">เอกสารที่ต้องแนบ</span>
+          <span class="check-list__how">ชุดเอกสารที่หมวดค่าใช้จ่ายนั้นต้องมี เช่น ใบสำคัญรับเงิน แบบขออนุมัติเดินทาง ภาพการตรวจรับพัสดุ</span>
+        </li>
+        <li>
+          <span class="check-list__what">ตราประทับบนเอกสาร</span>
+          <span class="check-list__how">ตรา “จ่ายแล้ว” และตรา “ตรวจรับพัสดุ” ที่ระเบียบกำหนดให้ต้องมี</span>
+        </li>
+        <li>
+          <span class="check-list__what">ชื่อโครงการบนเอกสาร</span>
+          <span class="check-list__how">ใบเสร็จต้องออกในชื่อโครงการและหัวหน้าโครงการ ไม่ใช่ชื่อโครงการอื่น</span>
+        </li>
+        <li>
+          <span class="check-list__what">ชื่อผู้ซื้อในใบกำกับภาษี</span>
+          <span class="check-list__how">ใบกำกับภาษีเต็มรูปแบบต้องออกในนามมหาวิทยาลัย พร้อมเลขประจำตัวผู้เสียภาษีที่ถูกต้อง</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>ผลตรวจมี 4 แบบ</h2>
+    <div class="card">
+      <dl class="status-key">
+        <div class="status-key__row">
+          <dt><span class="chip-status chip-status--pass">ผ่าน</span></dt>
+          <dd>ตรงตามประมาณการ ตรงตามระเบียบ และเอกสารแนบครบ</dd>
+        </div>
+        <div class="status-key__row">
+          <dt><span class="chip-status chip-status--fix">ต้องแก้ไข</span></dt>
+          <dd>แก้เองได้ เช่น เอกสารหรือตราประทับยังไม่ครบ หรือยอดเกินเพดานที่ระเบียบกำหนด</dd>
+        </div>
+        <div class="status-key__row">
+          <dt><span class="chip-status chip-status--approval">ต้องชี้แจง/ขออนุมัติ</span></dt>
+          <dd>ยอดเกินรายการที่ตั้งไว้ในประมาณการ หรือเป็นรายการที่ไม่ได้ตั้งไว้ตั้งแต่แรก</dd>
+        </div>
+        <div class="status-key__row">
+          <dt><span class="chip-status chip-status--reject">ไม่เข้าเงื่อนไข</span></dt>
+          <dd>หมวดค่าใช้จ่ายนี้เบิกกับทุนนี้ไม่ได้ หรือวันที่ในใบเสร็จอยู่นอกระยะเวลาสัญญา</dd>
+        </div>
+      </dl>
+      <p class="help-text" style="margin-top:var(--sp-4);">ระหว่างที่ระบบกำลังอ่านและตรวจเอกสาร ใบเสร็จจะแสดงเป็น <span class="chip-status chip-status--pending">รอตรวจสอบ</span></p>
     </div>
   </div>
 
 </main>
-
 
 </body>
 </html>

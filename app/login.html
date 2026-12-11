@@ -6,44 +6,93 @@
 <title>เข้าสู่ระบบ — Grant Receipt Assistant</title>
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme.js"></script>
+<script src="js/demo-config.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
 <script src="js/firebase-config.js" defer></script>
 </head>
 <body>
 
-<main class="page-shell" style="max-width:420px;">
+<main class="auth-split">
 
-  <div class="section" style="text-align:center;">
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--color-accent);margin:0 auto 9px;"><path d="M14.5 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.5z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8.5" y1="13" x2="15.5" y2="13"></line><line x1="8.5" y1="17" x2="13" y2="17"></line></svg>
-    <h1 style="font-size:28px;">เข้าสู่ระบบ</h1>
-    <p class="text-body" style="text-align:center;">Grant Receipt Assistant — ผู้ช่วยตรวจสอบใบเสร็จเงินทุนวิจัย</p>
-  </div>
+  <aside class="auth-pane">
+    <div class="auth-pane__inner">
 
-  <div class="card">
-    <div id="warningBox" class="banner banner--error" style="display:none;"></div>
+      <div class="auth-brand">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.5z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8.5" y1="13" x2="15.5" y2="13"></line><line x1="8.5" y1="17" x2="13" y2="17"></line></svg>
+        Grant Receipt Assistant
+      </div>
 
-    <div class="field">
-      <label for="email">อีเมล</label>
-      <input type="email" id="email" autocomplete="email">
+      <h1><span class="nw">ตรวจใบเสร็จเงินทุนวิจัย</span> <span class="nw">ก่อนส่งการเงิน</span></h1>
+      <p class="auth-pane__lede">
+        ระบบอ่านใบเสร็จและเอกสารที่แนบมา แล้วตรวจกับประมาณการที่โครงการได้รับอนุมัติ
+        ระเบียบของแหล่งทุน และชุดเอกสารที่หมวดค่าใช้จ่ายนั้นต้องมี
+        จากนั้นบอกผลพร้อมเหตุผลและสิ่งที่ต้องแก้
+      </p>
+
+      <ul class="auth-points">
+        <li>ตรวจกับประมาณการของโครงการก่อน แล้วจึงตรวจระเบียบ ลำดับเดียวกับที่เจ้าหน้าที่การเงินตรวจจริง</li>
+        <li>ระเบียบ อัตรา และแบบฟอร์ม มาจากคู่มือของมหาวิทยาลัยที่บันทึกไว้ในระบบ</li>
+        <li>บอกได้ว่าเอกสารไฟล์ไหน หน้าไหน ขาดอะไร ไม่ใช่แค่ผ่านหรือไม่ผ่าน</li>
+      </ul>
+
+      <div class="auth-chips">
+        <span class="chip-status chip-status--pass">ผ่าน</span>
+        <span class="chip-status chip-status--fix">ต้องแก้ไข</span>
+        <span class="chip-status chip-status--approval">ต้องชี้แจง/ขออนุมัติ</span>
+        <span class="chip-status chip-status--reject">ไม่เข้าเงื่อนไข</span>
+      </div>
+      <p class="auth-pane__caption">ใบเสร็จทุกใบได้ผลใดผลหนึ่งใน 4 แบบนี้ พร้อมเหตุผลและสิ่งที่ต้องทำต่อ</p>
+
+      <div class="auth-demo" data-demo-only hidden>
+        <h2>เว็บนี้เป็นเวอร์ชันทดลองใช้</h2>
+        <ul>
+          <li>สมัครด้วยอีเมลใดก็ได้ ข้อมูลของแต่ละคนแยกกันคนละชุด</li>
+          <li>มีโครงการตัวอย่าง พร้อมประมาณการและใบเสร็จ ให้ลองได้ทันที</li>
+          <li>ทดลองตรวจใบเสร็จได้ 10 ใบต่อหนึ่งบัญชี</li>
+          <li>กรุณาอย่าอัปโหลดเอกสารจริงที่มีข้อมูลส่วนบุคคล</li>
+        </ul>
+      </div>
+
     </div>
-    <div class="field">
-      <label for="password">รหัสผ่าน</label>
-      <input type="password" id="password" autocomplete="current-password">
-    </div>
+  </aside>
 
-    <div class="row" style="justify-content:flex-end;">
-      <button type="button" class="btn btn-primary btn-md" id="loginButton">เข้าสู่ระบบ</button>
-    </div>
+  <section class="auth-form-col">
+    <div class="auth-form">
 
-    <p class="text-small" style="margin-top:var(--sp-3);">
-      ยังไม่มีบัญชี? <a href="signup.html">สมัครสมาชิก</a>
-    </p>
-  </div>
+      <h2>เข้าสู่ระบบ</h2>
+      <p class="auth-form__sub">ใช้อีเมลและรหัสผ่านที่สมัครไว้</p>
+
+      <div id="warningBox" class="banner banner--error" style="display:none;"></div>
+
+      <div class="field">
+        <label for="email">อีเมล</label>
+        <input type="email" id="email" autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="password">รหัสผ่าน</label>
+        <input type="password" id="password" autocomplete="current-password">
+      </div>
+
+      <div class="auth-form__actions">
+        <button type="button" class="btn btn-primary btn-md" id="loginButton">เข้าสู่ระบบ</button>
+        <a class="btn btn-secondary btn-md" href="signup.html">สมัครสมาชิก</a>
+      </div>
+
+    </div>
+  </section>
 
 </main>
 
 <script src="js/login.js" defer></script>
+<script>
+  // กล่องที่บอกว่าเป็นเว็บทดลองใช้ จะโผล่เฉพาะบนเว็บเดโมเท่านั้น เว็บงานวิจัยไม่ต้องเห็น
+  (function () {
+    if (!window.DEMO_CONFIG || !window.DEMO_CONFIG.enabled) return;
+    var blocks = document.querySelectorAll("[data-demo-only]");
+    for (var i = 0; i < blocks.length; i++) blocks[i].hidden = false;
+  })();
+</script>
 
 </body>
 </html>
