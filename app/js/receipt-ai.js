@@ -15,6 +15,9 @@ function fileToDataUrl(file) {
   });
 }
 
+// ใช้ร่วมกับ new-receipt.js ที่แนบรูปเอกสารไปตอนตัดสินด้วย — ให้มีที่เดียว
+window.fileToDataUrl = fileToDataUrl;
+
 // อ่านใบเสร็จจากไฟล์รูปภาพด้วย AI จริง — คืนค่าในรูปแบบเดียวกับ randomAiData()
 // ใน new-receipt.js (confirmedAmount/confirmedDate/confirmedCategory/confirmedVendorName)
 window.analyzeReceiptWithAI = async function (file, categories, ocrText) {

@@ -78,3 +78,65 @@ test("stop_reason refusal ต้อง throw ไม่ใช่คืนข้�
     () => AiClient.readAnthropicText({ stop_reason: "refusal", stop_details: { category: "bio" }, content: [] }, "Claude"),
     /bio/);
 });
+
+test("proxy + wire anthropic: ไม่ต้องมีคีย์ฝั่งเว็บ แต่ยังนับเป็นตั้งค่าแล้ว", () => {
+  const raw = { provider: "proxy", wire: "anthropic", endpoint: "https://worker.test/v1/messages", model: "claude-opus-5-5" };
+  const cfg = AiClient.resolveConfig(raw);
+  assert.strictEqual(cfg.wire, "anthropic");
+  assert.strictEqual(cfg.needsKey, false);
+  assert.strictEqual(cfg.apiKey, "");
+  assert.strictEqual(AiClient.isConfigured(raw), true);
+});
+
+test("chat ผ่าน proxy: ส่ง Firebase ID token ไม่ส่งคีย์ และ body ยังเป็นแบบ Claude", async () => {
+  let sent;
+  const fetchImpl = async (url, init) => {
+    sent = { url, init };
+    return { ok: true, json: async () => ({ content: [{ type: "text", text: "ok" }] }) };
+  };
+  const text = await AiClient.chat([{ role: "user", content: "hi" }], {
+    config: { provider: "proxy", wire: "anthropic", endpoint: "https://worker.test/v1/messages", model: "claude-opus-5-5" },
+    fetchImpl, idToken: "id-token-123",
+  });
+  assert.strictEqual(text, "ok");
+  assert.strictEqual(sent.url, "https://worker.test/v1/messages");
+  assert.strictEqual(sent.init.headers.Authorization, "Bearer id-token-123");
+  assert.ok(!("x-api-key" in sent.init.headers));
+  assert.strictEqual(JSON.parse(sent.init.body).max_tokens, 16000);
+});
+
+test("chat ตรงไป Claude: ยังส่ง x-api-key ไม่ใช่ Authorization", async () => {
+  let sent;
+  const fetchImpl = async (url, init) => {
+    sent = { url, init };
+    return { ok: true, json: async () => ({ content: [{ type: "text", text: "ok" }] }) };
+  };
+  await AiClient.chat([{ role: "user", content: "hi" }], {
+    config: { provider: "anthropic", apiKey: "sk-ant-test" },
+    fetchImpl,
+  });
+  assert.strictEqual(sent.init.headers["x-api-key"], "sk-ant-test");
+  assert.ok(!("Authorization" in sent.init.headers));
+  assert.strictEqual(sent.init.headers["anthropic-dangerous-direct-browser-access"], "true");
+});
+
+test("โหมดสาธิตบังคับใช้โมเดลที่ถูกกว่า แม้ผู้เรียกจะส่ง config มาเอง", () => {
+  globalThis.DEMO_CONFIG = { enabled: true, model: "claude-sonnet-5-5" };
+  try {
+    const cfg = AiClient.resolveConfig({ provider: "anthropic", apiKey: "sk-ant-test", model: "claude-opus-5-5" });
+    assert.strictEqual(cfg.model, "claude-sonnet-5-5");
+    assert.strictEqual(cfg.visionModel, "claude-sonnet-5-5");
+  } finally {
+    delete globalThis.DEMO_CONFIG;
+  }
+});
+
+test("นอกโหมดสาธิต (และใน Node ที่ไม่มี DEMO_CONFIG) โมเดลที่ตั้งไว้ไม่ถูกเปลี่ยน", () => {
+  globalThis.DEMO_CONFIG = { enabled: false, model: "claude-sonnet-5-5" };
+  try {
+    assert.strictEqual(AiClient.resolveConfig({ provider: "anthropic", apiKey: "sk-ant-test" }).model, "claude-opus-5-5");
+  } finally {
+    delete globalThis.DEMO_CONFIG;
+  }
+  assert.strictEqual(AiClient.resolveConfig({ provider: "anthropic", apiKey: "sk-ant-test" }).model, "claude-opus-5-5");
+});

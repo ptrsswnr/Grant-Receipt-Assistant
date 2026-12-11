@@ -12,7 +12,7 @@
   else root.LlmVerdict = api;
 })(typeof self !== "undefined" ? self : this, function (root) {
   // เพิ่มเลขนี้ทุกครั้งที่แก้ข้อความ prompt — บันทึกไว้กับทุกผลตรวจ เพื่อย้อนดูว่าผลแต่ละใบมาจาก prompt เวอร์ชันไหน
-  var PROMPT_VERSION = "1.11.0";
+  var PROMPT_VERSION = "1.12.0";
 
   // เลขผู้เสียภาษีของมหาวิทยาลัย — ค่าเดียวกับ RuleEngine.UNIVERSITY_TAX_ID (ใส่ตรงนี้ด้วยเพื่อให้ prompt สร้างได้แม้ไม่มี rule engine)
   var UNIVERSITY_TAX_ID = "0994000209983";
@@ -265,6 +265,15 @@
     return start + " ถึง " + end + (contract.extensionCount ? " (ขยายเวลาแล้ว " + contract.extensionCount + " ครั้ง จากเดิมสิ้นสุด " + contract.originalEnd + ")" : "");
   }
 
+  // ใช้เมื่อผู้เรียกแนบรูปเอกสารมาด้วย (เช่น เว็บสาธิตที่ไม่มี OCR ในเครื่อง) — ตราประทับ ชื่อผู้ซื้อ
+  // และเลขผู้เสียภาษีอยู่บนรูป ไม่ได้อยู่ในข้อความ OCR จึงต้องบอกให้อ่านจากรูปและอ้างข้อความจากรูปได้
+  var IMAGES_NOTE = [
+    "มีรูปภาพของเอกสารที่แนบมาในข้อความนี้ด้วย ให้ดูรูปประกอบการตัดสินทุกข้อ",
+    "อ่านตราประทับ ชื่อผู้ซื้อ ชื่อโครงการ เลขผู้เสียภาษี และชื่อเอกสาร/แบบฟอร์ม จากรูปได้โดยตรง",
+    "ในช่อง quote ให้ยกข้อความที่เห็นในรูปมาได้ ถ้าไม่มีข้อความ OCR ให้ยก",
+    "ถ้าในรูปไม่มีสิ่งที่ตรวจอยู่จริง ให้ตอบว่าไม่พบ ห้ามเดาว่ามี",
+  ].join("\n");
+
   function buildPrompt(ocrText, ruleSet, documentNames, extra) {
     extra = extra || {};
     var parts = [
@@ -284,6 +293,7 @@
       "- ชื่อโครงการ: " + (extra.projectName || "(ไม่ทราบ)"),
       "- ระยะเวลาสัญญา: " + contractText(extra.contract),
       "",
+      extra.imagesAttached ? IMAGES_NOTE : "",
       "ข้อความที่อ่านได้ด้วย OCR จากไฟล์ที่แนบทั้งหมด (อาจมีจุดที่ OCR ไม่มั่นใจ ใช้วิจารณญาณ):",
       piiNote(),
       ocrText || "(ไม่มีข้อความ OCR — ไม่ได้แนบไฟล์หรือ OCR อ่านไม่สำเร็จ)",
@@ -498,12 +508,17 @@
     opts = opts || {};
     var AiClient = opts.aiClient || (root && root.AiClient) || (typeof require === "function" ? require("./ai-client.js") : null);
     var started = Date.now();
-    var prompt = buildPrompt(ocrText, ruleSet, documentNames, extra);
+    var prompt = buildPrompt(ocrText, ruleSet, documentNames, Object.assign({}, extra, { imagesAttached: (opts.images || []).filter(Boolean).length > 0 }));
     if (!AiClient) {
       return { verdict: null, issues: [], rule_refs: [], recommendation: "", raw: null, model: null, promptVersion: PROMPT_VERSION, durationMs: 0, error: "ไม่พบ AiClient" };
     }
     try {
-      var text = await AiClient.chat([{ role: "user", content: prompt }], { config: opts.config, temperature: 0, fetchImpl: opts.fetchImpl });
+      // แนบรูปเอกสารไปด้วยถ้าผู้เรียกส่งมา (data URL) — ใช้โครงสร้าง content แบบเดียวกับ receipt-ai.js
+      var images = (opts.images || []).filter(Boolean);
+      var content = images.length
+        ? [{ type: "text", text: prompt }].concat(images.map(function (url) { return { type: "image_url", image_url: { url: url } }; }))
+        : prompt;
+      var text = await AiClient.chat([{ role: "user", content: content }], { config: opts.config, temperature: 0, fetchImpl: opts.fetchImpl, vision: images.length > 0 });
       var parsed = AiClient.extractJson(text);
       var reported = parsed.verdict === "pass" || parsed.verdict === "fail" ? parsed.verdict : null;
       var checks = {

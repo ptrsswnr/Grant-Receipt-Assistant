@@ -190,7 +190,9 @@
         '<div class="row" style="margin-top:8px;">' +
           '<a class="btn btn-primary btn-sm" href="new-receipt.html?projectId=' + esc(projectId) + '">อัปโหลดใบเสร็จ</a>' +
           '<a class="btn btn-secondary btn-sm" href="budget.html?projectId=' + esc(projectId) + '">ประมาณการและใบเสร็จ</a>' +
-          '<a class="btn btn-secondary btn-sm" href="batch-import.html?projectId=' + esc(projectId) + '">นำเข้าไฟล์สแกนทั้งโครงการ</a>' +
+          (window.DEMO_CONFIG && window.DEMO_CONFIG.enabled
+            ? ''
+            : '<a class="btn btn-secondary btn-sm" href="batch-import.html?projectId=' + esc(projectId) + '">นำเข้าไฟล์สแกนทั้งโครงการ</a>') +
           (project.contractStartDate && project.contractEndDate
             ? '<button type="button" class="btn btn-secondary btn-sm" data-action="extend-project">ขยายระยะเวลาโครงการ</button>' : '') +
         '</div>' +
@@ -215,6 +217,64 @@
     projectList.style.display = "block";
     loadState.style.display = "none";
     return snapshot.docs;
+  }
+
+  // ── โหมดสาธิต (ทำงานเฉพาะเว็บเดโม — ดู js/demo-config.js) ───────────────────
+  // บัญชีที่เพิ่งสมัครยังไม่มีโครงการเลย จึงใส่โครงการตัวอย่างพร้อมประมาณการและใบเสร็จให้ก่อน
+  // โหลดรายการ ผู้ใช้แต่ละคนได้ชุดของตัวเองใต้ uid ตัวเอง ไม่ปนกัน (firestore.rules แยกให้อยู่แล้ว)
+  var demoNotice = document.getElementById("demoNotice");
+
+  function demoBanner(kind, html) {
+    if (demoNotice) demoNotice.innerHTML = '<div class="banner banner--' + kind + '">' + html + "</div>";
+  }
+
+  function renderDemoNotice(justCreated) {
+    if (!demoNotice) return;
+    demoBanner(
+      "info",
+      '<p class="text-body"><strong>โหมดสาธิต</strong> — ' +
+        (justCreated ? "ระบบใส่โครงการตัวอย่างพร้อมประมาณการและใบเสร็จไว้ให้ลองใช้แล้ว " : "") +
+        "ข้อมูลในบัญชีนี้เป็นข้อมูลสมมติทั้งหมดและเป็นของคุณคนเดียว คนอื่นที่สมัครเข้ามาจะได้ชุดของเขาเอง</p>" +
+        '<p class="text-body">เริ่มจากปุ่ม <strong>ประมาณการและใบเสร็จ</strong> ในการ์ดโครงการด้านล่าง ' +
+        "จะเห็นประมาณการที่อนุมัติไว้ ใบเสร็จตัวอย่างครบทั้งสี่สถานะ และคำแนะนำของแต่ละใบ</p>" +
+        '<p class="help-text">กรุณาอย่าอัปโหลดเอกสารจริงที่มีข้อมูลส่วนบุคคล — ในโหมดนี้ไฟล์ที่แนบจะถูกส่งให้ AI อ่านโดยตรง ' +
+        "และทดลองตรวจได้ 10 ใบต่อหนึ่งบัญชี</p>" +
+        '<div class="row" style="justify-content:flex-end;">' +
+        '<button type="button" class="btn btn-secondary btn-md" id="resetDemoButton">รีเซ็ตข้อมูลตัวอย่าง</button>' +
+        "</div>"
+    );
+
+    // ยืนยันสองจังหวะแทน confirm() เพราะเบราว์เซอร์บางตัวบล็อกกล่อง confirm แล้วคืนค่า false เงียบๆ
+    // (เคยเจอมาแล้วตอนทดสอบหน้าอัปโหลด) ผู้ใช้จะเข้าใจผิดว่าปุ่มเสีย
+    var resetButton = document.getElementById("resetDemoButton");
+    var armed = false;
+    resetButton.addEventListener("click", async function () {
+      if (!armed) {
+        armed = true;
+        resetButton.textContent = "กดอีกครั้งเพื่อยืนยันการรีเซ็ต";
+        resetButton.className = "btn btn-primary btn-md";
+        return;
+      }
+      resetButton.disabled = true;
+      resetButton.textContent = "กำลังรีเซ็ต...";
+      try {
+        await window.DemoStarter.reset(user.uid);
+        location.reload();
+      } catch (err) {
+        demoBanner("error", '<p class="text-body">รีเซ็ตข้อมูลตัวอย่างไม่สำเร็จ: ' + esc(err.message) + "</p>");
+      }
+    });
+  }
+
+  if (window.DEMO_CONFIG && window.DEMO_CONFIG.enabled && window.DemoStarter) {
+    var demoJustCreated = false;
+    try {
+      demoJustCreated = await window.DemoStarter.ensureSampleData(user.uid);
+    } catch (demoErr) {
+      demoBanner("error", '<p class="text-body">เตรียมข้อมูลตัวอย่างไม่สำเร็จ: ' + esc(demoErr.message) + "</p>");
+    }
+    if (demoNotice && !demoNotice.innerHTML) renderDemoNotice(demoJustCreated);
+    else if (demoJustCreated) renderDemoNotice(true);
   }
 
   var existingDocs;

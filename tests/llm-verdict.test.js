@@ -82,7 +82,7 @@ test("prompt gives precomputed budget numbers per line and asks for a budget_che
     { id: "line020", group: "หมวดค่าใช้สอย", itemName: "ค่าแท็กซี่", total: 700, spentBefore: 0, ruleCategory: "ค่าแท็กซี่ (เดินทางปฏิบัติงาน)" },
   ];
   const prompt = buildPrompt("x", ruleSet, {}, { category: "ค่าวัสดุคอมพิวเตอร์", amount: 5210.28, estimate });
-  assert.equal(PROMPT_VERSION, "1.11.0");
+  assert.equal(PROMPT_VERSION, "1.12.0");
   // line011: 4,747.66 + 5,210.28 = 9,957.94 of 5,000 (over the line), group 9,957.94 of 10,000 (within)
   assert.match(prompt, /\[line011\][^\n]*รายการรวมใบนี้ 9,957\.94 บาท จากที่ตั้งไว้ 5,000 บาท \(เกินรายการ 4,957\.94 บาท\)[^\n]*หมวดรวมใบนี้ 9,957\.94 บาท จากที่ตั้งไว้ 10,000 บาท \(ไม่เกินหมวด\), หมวดนี้ถัวได้, รายการนี้ถัวได้/);
   assert.match(prompt, /\[line020\][^\n]*รายการนี้ห้ามถัว/);
@@ -354,4 +354,45 @@ test("1.10.0: cap_check 'invalid_amount' fails the verdict even when the model a
   assert.equal(r.cap_check.result, "invalid_amount");
   assert.equal(r.verdict, "fail");
   assert.ok(r.failed_checks.includes("cap_check"));
+});
+
+function recordingAiClient(reply) {
+  const calls = [];
+  return {
+    calls,
+    chat: async (messages, opts) => { calls.push({ messages, opts }); return reply; },
+    extractJson: (text) => JSON.parse(text),
+    modelName: () => "fake-model",
+  };
+}
+const PASS_REPLY = '{"verdict":"pass","issues":[],"rule_refs":[],"recommendation":"ไม่มีปัญหา"}';
+
+test("แนบรูปเอกสาร: ส่ง content เป็น text + image, เปิด vision และบอกโมเดลให้อ่านจากรูป", async () => {
+  const ai = recordingAiClient(PASS_REPLY);
+  const result = await evaluateWithLlm("", RULE_SET, DOC_NAMES, { category: "ค่าวัสดุ", amount: 1000 },
+    { aiClient: ai, images: ["data:image/png;base64,AAAB", null] });
+  assert.equal(result.verdict, "pass");
+  assert.equal(ai.calls[0].opts.vision, true);
+  const content = ai.calls[0].messages[0].content;
+  assert.equal(content.length, 2, "null ต้องถูกกรองทิ้ง เหลือรูปเดียว");
+  assert.equal(content[0].type, "text");
+  assert.equal(content[1].type, "image_url");
+  assert.equal(content[1].image_url.url, "data:image/png;base64,AAAB");
+  assert.match(content[0].text, /มีรูปภาพของเอกสาร/);
+});
+
+test("ไม่แนบรูป: content ยังเป็นข้อความล้วน ไม่เปิด vision และไม่มีคำสั่งให้ดูรูป", async () => {
+  const ai = recordingAiClient(PASS_REPLY);
+  await evaluateWithLlm("ข้อความ OCR", RULE_SET, DOC_NAMES, { category: "ค่าวัสดุ", amount: 1000 }, { aiClient: ai });
+  const content = ai.calls[0].messages[0].content;
+  assert.equal(typeof content, "string");
+  assert.equal(ai.calls[0].opts.vision, false);
+  assert.doesNotMatch(content, /มีรูปภาพของเอกสาร/);
+});
+
+test("buildPrompt ใส่คำสั่งอ่านจากรูปเฉพาะเมื่อ imagesAttached", () => {
+  const withImages = buildPrompt("", RULE_SET, DOC_NAMES, { category: "ค่าวัสดุ", amount: 1000, imagesAttached: true });
+  const withoutImages = buildPrompt("", RULE_SET, DOC_NAMES, { category: "ค่าวัสดุ", amount: 1000 });
+  assert.match(withImages, /ในช่อง quote ให้ยกข้อความที่เห็นในรูป/);
+  assert.doesNotMatch(withoutImages, /ในช่อง quote ให้ยกข้อความที่เห็นในรูป/);
 });

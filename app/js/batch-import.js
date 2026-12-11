@@ -372,7 +372,11 @@
     if (!files.length) return warn("กรุณาเลือกไฟล์สแกนอย่างน้อย 1 ไฟล์");
     var bad = files.filter(function (f) { return ["pdf"].concat(IMAGE_EXTENSIONS).indexOf(fileExtension(f.name)) === -1; })[0];
     if (bad) return warn("ไฟล์ \"" + bad.name + "\" ไม่ใช่ชนิดที่รองรับ (pdf/jpg/png)");
-    if (!(await window.OcrClient.isAvailable())) return warn("ต่อ OCR ในเครื่องไม่ได้ — เปิด research/ocr/server.py ก่อน แล้วรีเฟรชหน้านี้");
+    if (!(await window.OcrClient.isAvailable())) {
+      return warn(window.DEMO_CONFIG && window.DEMO_CONFIG.enabled
+        ? 'หน้านี้ใช้ไม่ได้บนเว็บทดลองใช้ เพราะต้องอ่านเอกสารด้วยโปรแกรม OCR ที่ติดตั้งในเครื่องผู้ใช้เอง — ลองใช้หน้า "อัปโหลดใบเสร็จใหม่" แทน'
+        : "ต่อ OCR ในเครื่องไม่ได้ — เปิด research/ocr/server.py ก่อน แล้วรีเฟรชหน้านี้");
+    }
     if (!window.googleDriveIsConnected()) return warn('ยังไม่ได้เชื่อมต่อ Google Drive (หรือหมดอายุแล้ว) — กดปุ่ม "เชื่อมต่อ Google Drive" ก่อน');
 
     if (!privacyConsentAlreadyGiven) {

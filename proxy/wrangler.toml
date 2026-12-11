@@ -3,9 +3,14 @@ main = "worker.js"
 compatibility_date = "2026-10-01"
 
 [vars]
-UPSTREAM_URL = "https://openrouter.ai/api/v1/chat/completions"
+# ปลายทางคือ Claude API — ถ้าย้ายกลับไป OpenRouter ให้เปลี่ยน UPSTREAM_URL เป็น
+# https://openrouter.ai/api/v1/chat/completions แล้วลบ UPSTREAM_WIRE ออก (ค่าปกติคือ openai)
+UPSTREAM_URL = "https://api.anthropic.com/v1/messages"
+UPSTREAM_WIRE = "anthropic"
 FIREBASE_PROJECT_ID = "grant-receipt-assistant"
-ALLOWED_ORIGINS = "https://grant-receipt-assistant.web.app,https://grant-receipt-assistant.firebaseapp.com,http://localhost:4173"
-ALLOWED_MODELS = "google/gemini-2.5-flash-lite"
+ALLOWED_ORIGINS = "https://grant-receipt-demo.web.app,https://grant-receipt-demo.firebaseapp.com,https://grant-receipt-assistant.web.app,https://grant-receipt-assistant.firebaseapp.com,http://localhost:4173"
+ALLOWED_MODELS = "claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5"
+# เพดานความยาวคำตอบต่อครั้ง กันคนนอกสั่งคำตอบยาวๆ จนเปลืองเครดิต
+MAX_OUTPUT_TOKENS = "16000"
 
 # คีย์จริงห้ามใส่ในไฟล์นี้ ใช้: npx wrangler secret put UPSTREAM_API_KEY

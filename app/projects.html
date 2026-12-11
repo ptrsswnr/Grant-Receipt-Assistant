@@ -14,6 +14,8 @@
 <script src="js/auth-guard.js" defer></script>
 <script src="https://accounts.google.com/gsi/client" defer></script>
 <script src="js/google-drive.js" defer></script>
+<script src="js/demo-config.js" defer></script>
+<script src="js/demo-starter.js" defer></script>
 </head>
 <body>
 
@@ -31,6 +33,8 @@
       เพิ่มโครงการ
     </button>
   </div>
+
+  <div id="demoNotice"></div>
 
   <div class="section" id="addProjectSection" hidden>
     <div class="card">
@@ -77,6 +81,9 @@
 </main>
 
 <script src="js/projects.js" defer></script>
+<script src="js/ai-config.local.js" defer onerror="console.warn('ai-config.local.js not found — ผู้ช่วยถามตอบจะไม่ขึ้น (ดู js/ai-config.example.js)')"></script>
+<script src="js/ai-client.js" defer></script>
+<script src="js/qa-bot.js" defer></script>
 
 </body>
 </html>

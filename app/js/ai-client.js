@@ -6,6 +6,7 @@
 //   - openrouter : คีย์ของคลาส (เสียเงิน, ใช้ได้เฉพาะวิชาเรียน)
 //   - ollama     : โมเดลรันในเครื่องตัวเอง ฟรี ข้อมูลใบเสร็จไม่ออกจากเครื่อง (เหมาะกับงานวิจัย/EC)
 //   - proxy      : เซิร์ฟเวอร์ตัวกลาง (proxy/worker.js) ถือคีย์ไว้ฝั่งเซิร์ฟเวอร์ เบราว์เซอร์ไม่เห็นคีย์
+//                  ถ้าปลายทางของตัวกลางคือ Claude ต้องใส่ wire: "anthropic" ด้วย จะได้แปลงรูปแบบเหมือนเรียกตรง
 //   - custom     : endpoint อื่นที่เป็น OpenAI-compatible (ระบุ endpoint + model เอง)
 // ตั้งค่าใน js/ai-config.local.js (gitignored) — ดูตัวอย่างใน js/ai-config.example.js
 // ใช้ได้ทั้งเบราว์เซอร์ (window.AiClient) และ Node (require) เพื่อให้สคริปต์ประเมินผลใช้โค้ดเดียวกัน
@@ -46,6 +47,13 @@
       effort: raw.effort || "medium",
       maxTokens: raw.maxTokens || ANTHROPIC_MAX_TOKENS,
     };
+    // เว็บสาธิตบังคับใช้โมเดลที่ถูกและเร็วกว่า ไม่ว่าผู้เรียกจะส่ง config มาแบบไหน (ดู js/demo-config.js)
+    // ใน Node ไม่มี DEMO_CONFIG อยู่แล้ว สคริปต์วิจัยจึงไม่ได้รับผลกระทบ
+    var demo = (root && root.DEMO_CONFIG) || (typeof globalThis !== "undefined" ? globalThis.DEMO_CONFIG : null);
+    if (demo && demo.enabled && demo.model) {
+      cfg.model = demo.model;
+      cfg.visionModel = demo.model;
+    }
     if (!cfg.endpoint || !cfg.model) return null;
     if (cfg.needsKey && (!cfg.apiKey || /your-key-here|วางคีย์/.test(cfg.apiKey))) return null;
     return cfg;
@@ -117,7 +125,15 @@
       .join("");
   }
 
-  // messages: รูปแบบ OpenAI chat; opts: { vision, temperature, config, fetchImpl }
+  // proxy ไม่มีคีย์ฝั่งเว็บ แต่ต้องพิสูจน์ว่าล็อกอินอยู่ด้วย Firebase ID token (ดู proxy/worker.js)
+  async function proxyIdToken(cfg, opts) {
+    if (opts.idToken) return opts.idToken;
+    if (cfg.provider !== "proxy") return "";
+    var auth = root && root.firebase && root.firebase.auth ? root.firebase.auth() : null;
+    return auth && auth.currentUser ? await auth.currentUser.getIdToken() : "";
+  }
+
+  // messages: รูปแบบ OpenAI chat; opts: { vision, temperature, config, fetchImpl, idToken }
   async function chat(messages, opts) {
     opts = opts || {};
     var cfg = resolveConfig(opts.config);
@@ -125,11 +141,17 @@
     var headers = { "Content-Type": "application/json" };
     var model = opts.vision ? cfg.visionModel : cfg.model;
     if (cfg.wire === "anthropic") {
-      headers["x-api-key"] = cfg.apiKey;
-      headers["anthropic-version"] = ANTHROPIC_VERSION;
-      headers["anthropic-beta"] = ANTHROPIC_FALLBACK_BETA;
-      // จำเป็นเมื่อเรียกจากเบราว์เซอร์โดยตรง มิฉะนั้นติด CORS
-      headers["anthropic-dangerous-direct-browser-access"] = "true";
+      if (cfg.provider === "proxy") {
+        // ผ่านตัวกลาง: คีย์อยู่ฝั่งเซิร์ฟเวอร์ ส่ง Firebase ID token แทน แล้วให้ worker เป็นคนใส่ header ของ Anthropic
+        var proxyToken = await proxyIdToken(cfg, opts);
+        if (proxyToken) headers.Authorization = "Bearer " + proxyToken;
+      } else {
+        headers["x-api-key"] = cfg.apiKey;
+        headers["anthropic-version"] = ANTHROPIC_VERSION;
+        headers["anthropic-beta"] = ANTHROPIC_FALLBACK_BETA;
+        // จำเป็นเมื่อเรียกจากเบราว์เซอร์โดยตรง มิฉะนั้นติด CORS
+        headers["anthropic-dangerous-direct-browser-access"] = "true";
+      }
       var anthropicResponse = await (opts.fetchImpl || fetch)(cfg.endpoint, {
         method: "POST", headers: headers, body: JSON.stringify(toAnthropicBody(messages, model, cfg)),
       });
@@ -142,11 +164,7 @@
       return anthropicText.trim();
     }
     if (cfg.apiKey) headers.Authorization = "Bearer " + cfg.apiKey;
-    // proxy ไม่มีคีย์ฝั่งเว็บ แต่ต้องพิสูจน์ว่าล็อกอินอยู่ด้วย Firebase ID token (ดู proxy/worker.js)
-    var idToken = opts.idToken;
-    if (!idToken && cfg.provider === "proxy" && root && root.firebase && root.firebase.auth && root.firebase.auth().currentUser) {
-      idToken = await root.firebase.auth().currentUser.getIdToken();
-    }
+    var idToken = await proxyIdToken(cfg, opts);
     if (idToken) headers.Authorization = "Bearer " + idToken;
     var body = { model: model, messages: messages };
     if (typeof opts.temperature === "number") body.temperature = opts.temperature;

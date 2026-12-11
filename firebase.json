@@ -6,12 +6,37 @@
   "storage": {
     "rules": "storage.rules"
   },
-  "hosting": {
-    "public": "app",
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "**/node_modules/**"
-    ]
-  }
+  "hosting": [
+    {
+      "site": "grant-receipt-assistant",
+      "public": "app",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**",
+        "dev-mock-check.html"
+      ]
+    },
+    {
+      "site": "grant-receipt-demo",
+      "public": "app",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**",
+        "dev-mock-check.html"
+      ],
+      "headers": [
+        {
+          "source": "**/*.@(html|css|js)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

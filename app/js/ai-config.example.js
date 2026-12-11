@@ -78,7 +78,11 @@ window.VERDICT_CONFIG = { mode: "llm" };
 // window.AI_CONFIG = { provider: "ollama", model: "gemma3:4b" };
 
 //  Proxy — มีเซิร์ฟเวอร์ตัวกลางถือคีย์ไว้ เบราว์เซอร์ไม่เห็นคีย์ (ดู proxy/README.md)
-// window.AI_CONFIG = { provider: "proxy", endpoint: "https://<your-worker>.workers.dev/v1/chat/completions", model: "claude-opus-5-5" };
+//  ถ้าปลายทางของตัวกลางคือ Claude ต้องใส่ wire: "anthropic" ด้วย ไม่งั้นตัวกลางจะตอบว่ารูปแบบไม่ตรงกัน
+// window.AI_CONFIG = { provider: "proxy", wire: "anthropic", endpoint: "https://<ชื่อ worker>.workers.dev/v1/messages", model: "claude-opus-5-5" };
+
+//  Proxy ที่ปลายทางเป็นแบบ OpenAI (เช่น OpenRouter) — ไม่ต้องใส่ wire
+// window.AI_CONFIG = { provider: "proxy", endpoint: "https://<ชื่อ worker>.workers.dev/v1/chat/completions", model: "google/gemini-2.5-flash-lite" };
 
 //  Custom — endpoint อื่นที่เป็นแบบ OpenAI-compatible
 // window.AI_CONFIG = { provider: "custom", name: "ชื่อที่แสดง", endpoint: "https://.../v1/chat/completions", apiKey: "...", model: "..." };

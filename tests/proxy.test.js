@@ -84,3 +84,70 @@ test("CORS preflight only for allowed origins", async () => {
   assert.equal((await pre(ORIGIN)).status, 204);
   assert.equal((await pre("https://evil.example")).status, 403);
 });
+
+function anthropicEnv(extra = {}) {
+  return { ...env, UPSTREAM_WIRE: "anthropic", UPSTREAM_URL: "https://upstream.test/v1/messages", ALLOWED_MODELS: "claude-opus-5-5", ...extra };
+}
+
+const CLAUDE_BODY = {
+  model: "claude-opus-5-5",
+  system: "กติกาการตรวจใบเสร็จ",
+  messages: [{ role: "user", content: "ตรวจให้หน่อย" }],
+  max_tokens: 16000,
+  output_config: { effort: "medium" },
+  fallbacks: "default",
+  temperature: 0,
+};
+
+function claudeRequest(token, body = CLAUDE_BODY) {
+  return new Request("https://proxy.test/v1/messages", {
+    method: "POST",
+    headers: { Origin: ORIGIN, "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify(body),
+  });
+}
+
+test("ปลายทาง Claude: ส่งคีย์ทาง x-api-key พร้อม header ของ Anthropic ไม่ใช่ Bearer", async () => {
+  const realFetch = globalThis.fetch;
+  let forwarded;
+  globalThis.fetch = async (url, init) => { forwarded = { url, init }; return new Response('{"content":[]}', { status: 200 }); };
+  try {
+    const res = await worker.default.fetch(claudeRequest(await makeToken()), anthropicEnv());
+    assert.equal(res.status, 200);
+    assert.equal(forwarded.url, "https://upstream.test/v1/messages");
+    assert.equal(forwarded.init.headers["x-api-key"], "secret-key");
+    assert.equal(forwarded.init.headers["anthropic-version"], "2026-10-21");
+    assert.equal(forwarded.init.headers["anthropic-beta"], "server-side-fallback-2026-07-01");
+    assert.equal(forwarded.init.headers.Authorization, undefined);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("ส่งต่อเฉพาะ field ที่ Claude รับ และตัด temperature ทิ้ง (โมเดลปัจจุบันตอบ 400)", () => {
+  const sent = worker.upstreamRequest(CLAUDE_BODY, anthropicEnv()).body;
+  assert.equal(sent.system, "กติกาการตรวจใบเสร็จ");
+  assert.equal(sent.max_tokens, 16000);
+  assert.deepEqual(sent.output_config, { effort: "medium" });
+  assert.ok(!("temperature" in sent));
+});
+
+test("MAX_OUTPUT_TOKENS จำกัดความยาวคำตอบที่คนนอกขอได้", () => {
+  const sent = worker.upstreamRequest(CLAUDE_BODY, anthropicEnv({ MAX_OUTPUT_TOKENS: "1000" })).body;
+  assert.equal(sent.max_tokens, 1000);
+});
+
+test("ส่ง body แบบ OpenAI ไปยังตัวกลางที่ต่อกับ Claude ต้องบอกสาเหตุ ไม่ใช่ปล่อยให้ปลายทางตอบ 400 ลอยๆ", async () => {
+  const openAiShaped = { model: "claude-opus-5-5", messages: [{ role: "user", content: "hi" }] };
+  const res = await worker.default.fetch(claudeRequest(await makeToken(), openAiShaped), anthropicEnv());
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /wire/);
+});
+
+test("/v1/messages ใช้ได้ แต่ path อื่นยัง 404 เหมือนเดิม", async () => {
+  const token = await makeToken();
+  const other = new Request("https://proxy.test/anything", {
+    method: "POST", headers: { Origin: ORIGIN, Authorization: "Bearer " + token }, body: "{}",
+  });
+  assert.equal((await worker.default.fetch(other, env)).status, 404);
+});

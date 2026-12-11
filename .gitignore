@@ -58,3 +58,6 @@ research/batch/data/
 research/batch/output/*.json
 research/batch/output/*.csv
 !research/batch/output/.gitkeep
+
+# wrangler เก็บ cache กับรหัสบัญชี Cloudflare ไว้ตรงนี้ ไม่ใช่คีย์ แต่ไม่ต้องขึ้น git
+proxy/.wrangler/
