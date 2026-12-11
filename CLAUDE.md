@@ -1272,3 +1272,42 @@ Ignore `.claude/worktrees/` — it holds stale git worktrees from earlier agent 
 - Rendered with an in-memory Firestore stub (five synthetic receipts, two projects, two
   researchers) driving the real `admin-dashboard.js`; checked at 1440 and 390. Stub deleted.
   244 tests pass. Deployed to the demo site.
+
+## Chat button cleared the phone tab bar; total row banded — 2026-12-11
+
+- **The floating Q&A button sat on the bottom tab bar on a phone.** The bar is
+  `8 + 58 + 8 = 74px` plus `env(safe-area-inset-bottom)`, and `.qa-fab` was pinned at
+  `bottom: 76px` — two pixels of clearance on a browser with no home indicator, and **none at all**
+  on any phone that has one, which is every current iPhone and most Android. The panel was worse:
+  `bottom: 72px` put its lower edge *behind* the bar. Both now sit at
+  `calc(86px + env(safe-area-inset-bottom))`, so the 12px gap holds whatever the inset is, and the
+  panel's `max-height` subtracts the inset too. Measured in the browser: bar top 770, button
+  bottom 758, panel bottom 758 — 12px each.
+- **The estimate table's "รวม" row now reads as a summary band** (`--color-accent-soft`, hover
+  included so it does not flash). The column highlight is an inset overlay, so it still layers on
+  top of the band instead of punching through it, and the row gets the card's bottom corners.
+- 244 tests pass. Deployed to the demo site; **the research-site deploy was refused by the
+  permission check this time** (it allowed the same command an hour earlier — it is not
+  consistent), so that site is one build behind again.
+
+## Chat button moved off the primary-action corner; Enter submits — 2026-12-11
+
+- **The owner found it on an iPad: the floating button still covered things, including the
+  upload button.** Two separate faults.
+  1. **Wrong breakpoint.** The bottom tab bar appears at `max-width: 959px`, but the `.qa-fab` /
+     `.qa-panel` mobile rules were written in a `max-width: 600px` block. Between 601 and 959 —
+     iPad portrait exactly — the button kept its desktop position and sat on the tab bar.
+     Measured at 768px: the button overlapped the bar by 54px. The block is now 959px to match,
+     and the overlap is a 12px gap.
+  2. **The bottom-right corner belongs to the primary action.** Every page here puts its main
+     button in a `.row` with `justify-content: flex-end`, so on a short page that button sits
+     bottom-right — under a fixed bottom-right FAB. The button and panel now anchor
+     bottom-**left**, at `calc(var(--rail-w) + 20px)` on wide screens so they clear the rail, and
+     `12px` once the rail becomes a top bar.
+- **Enter submits on the auth pages.** Neither page is a `<form>` (both are a div of fields plus a
+  button), so the browser gave no implicit submit. A `keydown` handler on each field now clicks
+  the button, guarded on `disabled` so it cannot fire twice while a request is in flight.
+  Verified by pressing Enter on empty fields and getting the validation message — no credentials
+  were typed.
+- 244 tests pass. Deployed to the demo site; the research-site deploy was refused by the
+  permission check again.

@@ -38,6 +38,15 @@
     "auth/weak-password": "รหัสผ่านสั้นเกินไป (ต้องอย่างน้อย 6 ตัวอักษร)",
   };
 
+  // กด Enter ในช่องไหนก็ได้ = กดปุ่มสมัครสมาชิก (ฟอร์มนี้ไม่ได้เป็น <form> จึงไม่ได้มาเอง)
+  ["fullName", "email", "password", "confirmPassword"].forEach(function (id) {
+    var field = document.getElementById(id);
+    if (!field) return;
+    field.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !signupButton.disabled) { e.preventDefault(); signupButton.click(); }
+    });
+  });
+
   signupButton.addEventListener("click", async function () {
     clearWarning();
 

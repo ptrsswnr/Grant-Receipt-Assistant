@@ -32,6 +32,14 @@
     "auth/user-disabled": "บัญชีนี้ถูกระงับการใช้งาน",
   };
 
+  // กด Enter ในช่องอีเมลหรือรหัสผ่าน = กดปุ่มเข้าสู่ระบบ (ฟอร์มนี้ไม่ได้เป็น <form> จึงไม่ได้มาเอง)
+  [document.getElementById("email"), document.getElementById("password")].forEach(function (field) {
+    if (!field) return;
+    field.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !loginButton.disabled) { e.preventDefault(); loginButton.click(); }
+    });
+  });
+
   loginButton.addEventListener("click", async function () {
     clearWarning();
 
