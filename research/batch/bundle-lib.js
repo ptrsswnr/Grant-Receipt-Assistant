@@ -78,7 +78,8 @@ async function runBundleFile(fileDef, caseDir, ctx, deps) {
       estimate: ctx.estimate, verdictMode: ctx.verdictMode, projectName: ctx.projectName || null, contract: ctx.contract || null,
     }, pipelineDeps);
     const line = ctx.estimate.find((l) => l.id === result.budgetLineId);
-    if (line && typeof result.amount === "number") line.spentBefore = (line.spentBefore || 0) + result.amount;
+    const counts = RuleEngine.countsAgainstEstimate(result.status);
+    if (line && counts && typeof result.amount === "number") line.spentBefore = (line.spentBefore || 0) + result.amount;
     items.push({ group, paymentPage: documents[group.paymentDocumentIndex].pageFrom, result });
   }
 

@@ -59,7 +59,9 @@ window.ReceiptStore = (function () {
     var snap = await projectRef(uid, projectId).collection("receipts").get();
     snap.forEach(function (d) {
       var r = d.data();
-      if (r.budgetLineId) spent[r.budgetLineId] = (spent[r.budgetLineId] || 0) + (r.confirmedAmount || 0);
+      if (!r.budgetLineId) return;
+      if (window.RuleEngine && !window.RuleEngine.countsAgainstEstimate(r.status)) return;
+      spent[r.budgetLineId] = (spent[r.budgetLineId] || 0) + (r.confirmedAmount || 0);
     });
     return lines.map(function (l) {
       return {
@@ -74,7 +76,8 @@ window.ReceiptStore = (function () {
   // เพราะตอนตรวจ ใบนี้ยังไม่นับว่าเบิกแล้ว — ไม่งั้นยอดของตัวเองถูกนับซ้ำ
   async function estimateExcluding(uid, projectId, lines, receipt) {
     return (await estimateWithSpent(uid, projectId, lines)).map(function (l) {
-      if (l.id === receipt.budgetLineId && typeof receipt.confirmedAmount === "number") {
+      var countedBefore = !window.RuleEngine || window.RuleEngine.countsAgainstEstimate(receipt.status);
+      if (countedBefore && l.id === receipt.budgetLineId && typeof receipt.confirmedAmount === "number") {
         return Object.assign({}, l, { spentBefore: Math.max(0, l.spentBefore - receipt.confirmedAmount) });
       }
       return l;

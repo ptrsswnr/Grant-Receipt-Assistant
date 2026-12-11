@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตรวจหาใบเสร็จที่ใช้ข้อมูลจำลอง (เครื่องมือผู้พัฒนา)</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+<script src="js/firebase-config.js" defer></script>
+<script src="js/rule-engine.js" defer></script>
+</head>
+<body>
+
+<main class="page-shell">
+  <div class="section text-left-block">
+    <h1>ใบเสร็จที่บันทึกด้วยข้อมูลจำลอง</h1>
+    <p class="text-body">
+      เครื่องมือครั้งเดียวสำหรับเจ้าของโครงการ ใช้หาใบเสร็จที่ระบบเคยสร้างตัวเลขขึ้นมาเอง
+      (ก่อน 11 ธ.ค. 2569 ระบบจะใช้ข้อมูลจำลองแทนเมื่อไม่ได้แนบไฟล์ หรือ AI อ่านไม่สำเร็จ)
+      หน้านี้<strong>อ่านอย่างเดียว ไม่แก้ไขหรือลบอะไรทั้งสิ้น</strong> และอ่านเฉพาะข้อมูลของบัญชีที่ล็อกอินอยู่
+    </p>
+  </div>
+
+  <div id="out" class="section"><p class="text-body">กำลังตรวจสอบ...</p></div>
+</main>
+
+<script>
+// เปิดได้เฉพาะเครื่องตัวเอง — เว็บจริงไม่ต้องมีเครื่องมือนี้ (และ firebase.json ก็ไม่อัปไฟล์นี้ขึ้นอยู่แล้ว)
+var DEV_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+var out = document.getElementById("out");
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+// ข้อความที่ระบบเคยเขียนกำกับไว้ทุกครั้งที่ใช้ข้อมูลจำลอง
+function looksFabricated(note) {
+  return /ข้อมูลตัวอย่างแทน|ข้อมูลจำลอง/.test(String(note || ""));
+}
+
+function deepHasFabricatedNote(value) {
+  if (typeof value === "string") return looksFabricated(value);
+  if (Array.isArray(value)) return value.some(deepHasFabricatedNote);
+  if (value && typeof value === "object") return Object.keys(value).some(function (k) { return deepHasFabricatedNote(value[k]); });
+  return false;
+}
+
+window.addEventListener("load", function () {
+  if (DEV_HOSTS.indexOf(location.hostname) === -1) {
+    out.innerHTML = '<div class="banner banner--warning"><p class="text-body">หน้านี้เปิดได้เฉพาะตอนรันบนเครื่องตัวเอง (localhost) เท่านั้น</p></div>';
+    return;
+  }
+  firebase.auth().onAuthStateChanged(async function (user) {
+    if (!user) {
+      out.innerHTML = '<div class="banner banner--warning"><p class="text-body">ยังไม่ได้เข้าสู่ระบบ — <a href="login.html">เข้าสู่ระบบ</a> ด้วยบัญชีเจ้าของโครงการก่อน แล้วกลับมาหน้านี้อีกครั้ง</p></div>';
+      return;
+    }
+    try {
+      var snapshot = await firebase.firestore().collectionGroup("receipts").where("ownerUserId", "==", user.uid).get();
+      render(snapshot, user);
+    } catch (err) {
+      out.innerHTML = '<div class="banner banner--error"><p class="text-body">อ่านข้อมูลไม่สำเร็จ: ' + esc(err.message) + '</p></div>';
+    }
+  });
+});
+
+function render(snapshot, user) {
+  var all = [];
+  snapshot.forEach(function (doc) {
+    var d = doc.data();
+    var project = doc.ref.parent.parent;
+    all.push({
+      id: doc.id,
+      projectId: project ? project.id : "(ไม่มีโครงการ)",
+      note: d.aiModeNote || "",
+      amount: d.confirmedAmount,
+      date: d.confirmedDate || "",
+      category: d.confirmedCategory || "",
+      status: d.status || "",
+      budgetLineId: d.budgetLineId || null,
+      inHistory: deepHasFabricatedNote(d.verdictHistory),
+    });
+  });
+
+  var hits = all.filter(function (r) { return looksFabricated(r.note) || r.inHistory; });
+  var thai = function (iso) { return window.RuleEngine ? window.RuleEngine.thaiDate(iso) : iso; };
+  var money = function (n) { return typeof n === "number" ? n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "-"; };
+
+  var html = '<div class="card"><p class="text-body">ตรวจใบเสร็จทั้งหมด <strong>' + all.length + '</strong> ใบของบัญชี ' + esc(user.email || user.uid) + '</p>';
+
+  if (!hits.length) {
+    html += '<div class="banner banner--success" style="margin-top:12px;"><p class="text-body"><strong>ไม่พบใบเสร็จที่ใช้ข้อมูลจำลองเลย</strong> ทุกใบอ่านมาจากเอกสารที่แนบจริง</p></div></div>';
+    out.innerHTML = html;
+    return;
+  }
+
+  var linked = hits.filter(function (r) { return r.budgetLineId; });
+  html += '<div class="banner banner--warning" style="margin-top:12px;"><p class="text-body">พบ <strong>' + hits.length + '</strong> ใบที่ตัวเลขมาจากข้อมูลจำลอง' +
+    (linked.length ? ' — ในจำนวนนี้ <strong>' + linked.length + '</strong> ใบผูกกับรายการในประมาณการ จึงถูกนับเป็นยอดใช้ไปของรายการนั้น และทำให้ใบจริงในรายการเดียวกันถูกตรวจเทียบกับยอดคงเหลือที่ผิด' : '') +
+    '</p></div></div>';
+
+  html += '<div class="card" style="margin-top:16px;"><h2>รายการที่พบ</h2><ul class="check-list">';
+  hits.forEach(function (r) {
+    html += '<li><span class="check-list__what">' + esc(r.projectId) + ' / ' + esc(r.id) + '</span>' +
+      '<span class="check-list__how">฿' + esc(money(r.amount)) + ' · ' + esc(thai(r.date) || "ไม่ทราบวันที่") + ' · ' + esc(r.category || "ไม่มีหมวด") +
+      ' · สถานะ ' + esc(r.status || "-") +
+      (r.budgetLineId ? ' · ผูกกับรายการ ' + esc(r.budgetLineId) : ' · ไม่ผูกกับประมาณการ') +
+      '<br>' + esc(r.note || (r.inHistory ? "(พบในประวัติการตรวจก่อนหน้า)" : "")) + '</span></li>';
+  });
+  html += '</ul><p class="help-text" style="margin-top:12px;">ลบใบที่ไม่ต้องการได้ที่หน้า “ใบเสร็จของฉัน” หรือหน้า “ประมาณการและใบเสร็จ” ของโครงการนั้น หน้านี้ไม่ลบอะไรให้</p></div>';
+  out.innerHTML = html;
+}
+</script>
+
+</body>
+</html>

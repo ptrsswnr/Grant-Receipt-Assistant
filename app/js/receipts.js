@@ -22,6 +22,16 @@
 // ปลอดภัย: ไฟล์/เอกสารที่หายไปแล้วถือว่าลบสำเร็จ)
 // ─────────────────────────────────────────────────────────────
 
+// วันที่ในใบเสร็จเก็บเป็น ISO (2026-02-14) แต่ทั้งระบบแสดงวันที่แบบไทย พ.ศ. (การ์ดโครงการทำอยู่แล้ว)
+// ถ้าโชว์ ISO ดิบ ผู้ใช้จะเห็นใบเสร็จ "2026" อยู่ข้างสัญญา "2568–2569" แล้วนึกว่าอยู่นอกสัญญา
+// rule-engine.js export thaiDate ไว้แล้ว ใช้ของนั้นก่อน แล้วค่อย fallback เผื่อหน้าที่ไม่ได้โหลดมัน
+var THAI_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+function thaiDate(iso) {
+  if (window.RuleEngine && window.RuleEngine.thaiDate) return iso ? window.RuleEngine.thaiDate(iso) : "";
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+  return m ? parseInt(m[3], 10) + " " + THAI_MONTHS_SHORT[parseInt(m[2], 10) - 1] + " " + (parseInt(m[1], 10) + 543) : String(iso || "");
+}
+
 var STATUS_CHIP_CLASS = {
   "ผ่าน": "chip-status--pass",
   "ต้องแก้ไข": "chip-status--fix",
@@ -91,7 +101,7 @@ function receiptCardHtml(receiptPath, receipt, files, projectName) {
         '<div class="receipt-card__title">' + esc(window.ReceiptPipeline.receiptTitle(receipt, receiptPath.split("/").pop())) +
           (receipt.confirmedItemSummary ? ' <span class="receipt-card__id">' + esc(receiptPath.split("/").pop()) + '</span>' : '') + '</div>' +
         '<div class="receipt-card__amount">' + esc(formatCurrency(receipt.confirmedAmount)) + '</div>' +
-        '<div class="receipt-card__meta">' + esc(projectName || "(ไม่พบโครงการ)") + ' · ' + esc(receipt.confirmedDate) + ' · ' + esc(receipt.confirmedCategory) + ' · ' + esc(receipt.confirmedVendorName) +
+        '<div class="receipt-card__meta">' + esc(projectName || "(ไม่พบโครงการ)") + ' · ' + esc(thaiDate(receipt.confirmedDate) || "ไม่ทราบวันที่") + ' · ' + esc(receipt.confirmedCategory) + ' · ' + esc(receipt.confirmedVendorName) +
           (receipt.revisionCount ? ' · แก้ไขแล้ว ' + receipt.revisionCount + ' ครั้ง' : '') + '</div>' +
       '</div>' +
       '<div class="receipt-card__status">' +
@@ -120,7 +130,7 @@ function paneItemHtml(receiptPath, receipt) {
     '<span class="receipt-pane__amount">' + esc(formatCurrency(receipt.confirmedAmount)) + '</span>' +
     '<span class="receipt-pane__meta">' + esc(receipt.confirmedItemSummary || receipt.confirmedCategory) + '</span>' +
     '<span class="receipt-pane__foot"><span class="chip-status ' + chipClass + '">' + esc(receipt.status || "ไม่ทราบสถานะ") + '</span>' +
-    '<span class="receipt-pane__date">' + esc(receipt.confirmedDate) + '</span></span>' +
+    '<span class="receipt-pane__date">' + esc(thaiDate(receipt.confirmedDate)) + '</span></span>' +
   '</button>';
 }
 

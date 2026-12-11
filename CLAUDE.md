@@ -747,6 +747,45 @@ Both rule sets are **owner-scoped** locally (`request.auth.uid` must match the `
 - **Display only, never checked:** `ReceiptPipeline.receiptTitle(r, id)` returns the summary or the receipt ID. It is the card title on `receipts.html` and the first line of each receipt on `budget.html` (ID shown small beside it via `.receipt-card__id`), the left-pane subtitle, the step-3 result card, the revise summary, the batch-import result and a second line under the vendor in the admin table. New CSS: `.receipt-card__title`, `.receipt-card__id`, `.line-receipt__title`.
 - **Verified:** tests; one live Claude call on a synthetic receipt returned the expected summary. The pages were not viewed with real data (the owner's project had just been emptied).
 
+## Demo site, demo mode, and the QA bot — 2026-12-10
+
+- **Why**: the owner presents this system at the ADT-RAISE Non-Degree Final Pitching (19 Dec 2026, Chiang Mai). Judges need a link they can sign up for and play with, kept apart from the research app, where leaked demo data does not matter. The research site's privacy gates (a local OCR server is required, Google Drive is required for attachments) make that impossible for a visitor, so a demo mode relaxes exactly those two.
+- **`app/js/demo-config.js`** sets `window.DEMO_CONFIG`. It turns on when the hostname contains `demo` (e.g. `grant-receipt-demo.web.app`), or with `?demo=1` while developing (stored in localStorage; `?demo=0` clears it). One codebase serves both sites — there is no separate build.
+  - `sendImagesToAi`: the receipt image goes straight to the vision model instead of requiring local OCR.
+  - `skipGoogleDrive`: files are not uploaded to Drive, and the `files` doc stores `fileReference: null`, `driveFileId: null`. The connect button and its help text on `new-receipt.html` are replaced with a line saying the file is read but not stored.
+  - `autoSeedSampleProject`: an account with zero projects gets the sample project on first visit to `projects.html`.
+- **`app/js/demo-starter.js`** writes, under the signed-in user's own uid, `project001` (with a contract period), 11 `budgetLines` (a table-17.2 estimate totalling ฿96,500) and 4 receipts covering all four statuses. Checked against `data.js`: every `ruleCategory` is a real category with a matching `ruleItem`, and every line's installments sum to its total. The project carries `isDemoSample: true`, and `reset()` refuses to delete a first project that lacks it. **Every visitor gets their own copy** — no shared account, so one person deleting data affects only themselves. `projects.html` shows a demo banner with a two-click "รีเซ็ตข้อมูลตัวอย่าง" button (two clicks instead of `confirm()`, which a browser can suppress silently).
+- **`firebase.json` hosting is now an array of two sites** (`grant-receipt-assistant`, `grant-receipt-demo`), both serving `app/`. Using `site` rather than `target` avoids a `firebase target:apply` step. **The demo site must exist before the next `firebase deploy --only hosting`, or both deploys fail**: `firebase hosting:sites:create grant-receipt-demo` (the id is global, so pick another and change it in `firebase.json` if taken). The new domain also has to be added under Authentication → Settings → Authorized domains, or sign-up on the demo site fails.
+- **`app/js/qa-bot.js`** is a floating Q&A widget on every signed-in page (`index`, `projects`, `receipts`, `budget`, `new-receipt`, `batch-import`, `admin-dashboard`, `fund-sources`). It reads `documentTypes`, `evidenceChains` and each active fund source's active `ruleVersion`/`ruleItems` from Firestore, turns them into prompt text, and answers through `AiClient`. The prompt allows those rules only, requires "not in the system" instead of a guess, forbids printing reference ids such as `[ruleitem001]` to the user, and forbids advice that works around a rule (e.g. switching category to dodge a cap). No rate or form name is hardcoded in the file, so editing rules at `fund-sources.html` changes the answers. The widget does not render when `AiClient.isConfigured()` is false. Styles are the `.qa-*` block in `style.css`, built from existing tokens, so theme and accent follow.
+- **Key exposure, closed 2026-12-11**: the proxy is deployed and `ai-config.local.js` no longer holds a key (next section). The only key-shaped string left under `app/` is the Firebase Web API key in `firebase-config.js`, which is public by design.
+
+## The AI proxy speaks Claude as well — 2026-12-11
+
+- **Why:** the demo site needs a working AI button, and `firebase deploy --only hosting` publishes `ai-config.local.js` with whatever key is in it. `proxy/worker.js` was written when the project used OpenRouter, so it only spoke OpenAI-compatible chat completions; the owner's key is now an Anthropic one, whose Messages API has a different body, different auth header and a different response shape.
+- **The worker does not translate.** `app/js/ai-client.js` already converts OpenAI-shaped messages into an Anthropic body (`toAnthropicBody`, covered by `tests/ai-client.test.js`), so the browser keeps doing that and the worker only swaps in the secret key and the right headers. Putting a second copy of that conversion in the worker would have been two implementations of one rule.
+- **`proxy/worker.js`:**
+  - new var `UPSTREAM_WIRE`: `anthropic` or `openai` (default, so an OpenRouter setup keeps working unchanged).
+  - accepts `/v1/messages` as well as `/v1/chat/completions`; any other path is still 404.
+  - forwards an allowlist of fields only (`ANTHROPIC_FIELDS` / `OPENAI_FIELDS`), never the whole body the browser sent. `temperature` is dropped on the Anthropic path, as current Claude models answer 400 to it.
+  - on the Anthropic path it sends `x-api-key` + `anthropic-version`, and `anthropic-beta` only when the body carries `fallbacks`. `ANTHROPIC_VERSION` must stay in step with `ai-client.js`.
+  - new var `MAX_OUTPUT_TOKENS` clamps `max_tokens` (or sets it, on the OpenAI path), so a visitor cannot order a very long answer on the owner's credit.
+  - **wrong-shape guard:** wire `anthropic` with a body that has no `max_tokens` is an OpenAI-shaped request, i.e. `wire: "anthropic"` is missing from the config. The worker answers 400 saying exactly that, instead of letting Anthropic return an opaque error.
+- **`app/js/ai-client.js`:** `provider: "proxy"` plus `wire: "anthropic"` now takes the Anthropic branch but sends the Firebase ID token as `Authorization` instead of `x-api-key`, and leaves the `anthropic-*` headers to the worker. The ID-token lookup moved into `proxyIdToken(cfg, opts)`, shared by both branches; `opts.idToken` overrides it (used by the tests). Direct `provider: "anthropic"` is unchanged.
+- **`proxy/wrangler.toml`** now points at `https://api.anthropic.com/v1/messages` with `UPSTREAM_WIRE = "anthropic"`, allows the three Claude models, caps output at 16000 tokens, and lists the demo site's two domains in `ALLOWED_ORIGINS`. **A new site must be added there or its calls fail CORS.**
+- **Deployed 2026-12-11** at `https://grant-receipt-ai-proxy.gra-mfu.workers.dev` (the owner's own Cloudflare account; `gra-mfu` is the account-wide workers.dev subdomain, shared by any future worker). `app/js/ai-config.local.js` is now `{ provider: "proxy", wire: "anthropic", endpoint: ".../v1/messages", model: "claude-opus-5-5", effort: "medium" }` and holds **no key**. The key lives in the Cloudflare secret `UPSTREAM_API_KEY` and in the gitignored `research/eval/ai-config.local.json`, which sits outside `app/` and so is never deployed — that second copy is what the Node batch/eval runners still use, direct to Anthropic.
+- **Verified live** (2026-12-11, no AI call and no cost): allowed origin preflight 204, other origin 403, no/garbage token 401, unknown path 404, `localhost:4173` reaches the auth check. A brand-new workers.dev subdomain fails the TLS handshake for a few minutes until its certificate is issued (`curl` reports `SEC_E_ILLEGAL_MESSAGE`, Node reports `fetch failed`) — wait and retry rather than redeploying. **Still unverified:** no signed-in request has gone through the worker to the real Claude API, since that needs a browser login. Worth watching on the first real run: whether a long Opus answer outlives Cloudflare's connection timeout — `proxy/README.md` says to drop to Sonnet or a lower `effort` if so.
+
+
+## Demo site: images at verdict, cheaper model, usage cap — 2026-12-11
+
+- **Why:** on the demo site there is no local OCR, so `ocrTextCombined` is `"(OCR อ่านไม่ได้/ไม่ได้เปิด OCR)"` for every file and the four text-reading checks — documents, attestations, project name, buyer tax ID — came back "not found" on a complete receipt. The budget, period, cap and category checks were unaffected, since they run off the AI-read fields. Measured with `count_tokens` (free): an A4 page is 2,250 image tokens against ~10,000 for the verdict prompt, so attaching the image costs about 10% more per receipt.
+- **`llm-verdict.js` (prompt 1.12.0):** `evaluateWithLlm(..., { images: [dataUrl] })` sends `[{type:"text"},{type:"image_url"}...]` instead of a bare string and sets `vision: true`; falsy entries are filtered. `buildPrompt` adds `IMAGES_NOTE` when `extra.imagesAttached`, which tells the model to read stamps, buyer name and tax ID off the image, to quote what it sees there when there is no OCR line to quote, and not to assume something is present. The guards (`guardAttestationEvidence` and friends) still check those quotes, so they keep working on image-sourced evidence.
+- **`new-receipt.js`:** `verdictImagesFor(files)` runs only when `SEND_IMAGES_TO_AI`, caps at `MAX_VERDICT_IMAGES = 3`, and reuses `toImageFile` — so **a PDF contributes its first page only**, the same limit the field-reading step already had. Each image goes through `downscaleForAi` first (long edge 1568 px, JPEG 0.9, original returned on any failure): Anthropic resizes to that edge anyway, and three untouched 5 MB photos would have blown the worker's 8 MB body cap. The field-reading call still sends its image untouched — that path is live and was left alone. `receipt-ai.js` now exports `window.fileToDataUrl` rather than having a second copy.
+- **Cheaper model on the demo only.** `DEMO_CONFIG.model = "claude-sonnet-5-5"`, applied in `AiClient.resolveConfig` **after** the caller's config, so it wins even where a page passes `{ config: window.AI_CONFIG }`. It reads `root.DEMO_CONFIG || globalThis.DEMO_CONFIG`: in Node there is no such global, so the batch and eval runners keep the model in `research/eval/ai-config.local.json`, and the `globalThis` branch is what makes it testable. `ai-config.local.js` is deliberately left on `claude-opus-5-5` — the owner's localhost research runs read the same file. Per receipt: about ฿3.1 on Opus, ฿1.7 on Sonnet (at $4/$20 and $2/$10 per MTok, ~33 THB/USD; output tokens estimated, input measured). The proxy's `ALLOWED_MODELS` already lists all three Claude models, so no redeploy was needed.
+- **Usage cap:** `DEMO_CONFIG.maxChecks = 10` per account, counted at `users/{uid}.demoCheckCount` and incremented by `results.length` (a multi-receipt file counts as several). Read once at page load into `demoChecksUsed`, then kept in step locally. **Client-side only** — anyone editing the page's JS, or clearing the field, gets around it; it is there to stop honest over-use, not an attacker. No rules change was needed: the existing owner-update rule allows it because `isAdmin` is untouched. A hard cap would need per-uid state in the worker (Cloudflare KV), which is not built.
+- **Verified:** 243 tests pass, including new ones for the image content shape, the images-only prompt note, and the demo model override. **Not verified:** nothing has been run through the browser on the demo site — no signed-in upload has exercised the image-at-verdict path end to end.
+
+
 ## UI/shared code conventions
 
 - **Code identifiers are English, UI text is Thai.** All `.js`/`.html` variable names, function names, and DOM `id`/`name` attributes that JS hooks into (`getElementById`, etc.) must be English — e.g. `warningBox`, `signupButton`, `nextProjectId()`. Thai stays in: `.textContent`/`.innerHTML` string literals shown to the user, `<label>`/button visible text, `<option>` text, banner/warning messages, and comments (comments may stay Thai — existing convention). Mock/reference *data content* in `app/js/data.js` (fund source names, categories, Thai vendor names) is real domain data, not a code identifier — leave it Thai. This was a full repo-wide migration on 2026-09-10 (the codebase previously used Thai variable/function names and Thai DOM ids like `id="ข้อความเตือน"` throughout `app/js/*.js`); don't reintroduce Thai identifiers in new code.
@@ -779,3 +818,202 @@ Both rule sets are **owner-scoped** locally (`request.auth.uid` must match the `
 `docs/02-design/01-prototypes/20260816-01-v1/` is a static clickable-HTML mockup covering the *full* planned scope (7 journeys). It is not the running app — `app/` only implements the "Journey 1" slice (upload → review → verify → my receipts) that `SCOPE.md` scoped in for this week, deliberately restyled to match the prototype's design system rather than sharing its markup.
 
 Ignore `.claude/worktrees/` — it holds stale git worktrees from earlier agent sessions, not part of the live app or docs tree. One entry there (`agent-and-agent-skill-41e4fa`) has an **uncommitted, not-yet-applied** edit to `.claude/agents/api-db-writer.md`: it adds a rule requiring that agent to stop and ask the user (with ≥3 options + tradeoffs) before making an irreversible data-modeling call it can't derive from existing docs. None of the committed `.claude/agents/*.md` files currently have this rule at all — this diff is the only place it exists. Don't delete that worktree without either applying the diff to the real file first or explicitly confirming with the user that it's no longer wanted.
+
+## The front door: login and signup redesigned — 2026-12-11
+
+- **Why:** on the demo site a judge clicks the link, `auth-guard.js` sends them to
+  `login.html`, and that page was a centred 420px card on an empty ground. It said nothing
+  about what the system is, gave no hint that they must sign up first, and was the only
+  place in the build that centred its typography — every other page is left-aligned and
+  asymmetric (`docs/02-design/DESIGN.md`).
+- **`login.html` / `signup.html` are now a two-column split** (`.auth-split`, new CSS at the
+  end of `style.css`, all new class names — no existing token or class changed). Left is the
+  app’s one committed colour field, `--color-pane`, the same surface the receipts list uses:
+  product statement, three things the system actually checks, and the four status chips.
+  Right is the form on `--color-raised`, left-aligned, no card. Below 860px they stack and the
+  pane becomes the header, which keeps the `h1` and the h1 → h2 order.
+- **Form ids are unchanged** (`email`, `password`, `fullName`, `confirmPassword`, `warningBox`,
+  `loginButton`, `signupButton`), so `login.js` / `signup.js` were not touched. The text link to
+  the other page is now a full-width `btn-secondary`, because signing up is the action a
+  first-time visitor needs.
+- **Both pages now load `js/demo-config.js`** (plain, not deferred) plus a small inline script
+  that un-hides `[data-demo-only]`. On the demo host that reveals a block stating: sign up with
+  any email, data is per-account, a sample project is included, 10 checks per account, and do
+  not upload real documents containing personal data. The research site renders none of it.
+- **Checked** at 1440 and 375, light and dark, with the demo block on and off, and with a
+  non-default accent; no console errors; 243 tests still pass. No signed-in page was changed.
+
+
+## Home page rewritten, scanned import hidden on the demo — 2026-12-11
+
+- **The three "ขั้นตอนการใช้งาน" cards on `index.html` described a flow deleted on 2026-11-24.**
+  Step 1 still said "แนบไฟล์หลักฐาน แล้วกรอก/ยืนยันยอดเงิน วันที่ และหมวดค่าใช้จ่ายก่อนส่งตรวจ";
+  the editable review screen has not existed since the LLM-judge pivot. The page also never
+  mentioned the budget estimate, which is the first check finance actually makes. Rewritten
+  from the shipped behaviour: upload → the system reads and checks → result with advice.
+- **New section "ระบบตรวจอะไรให้บ้าง"** lists the seven checks the verdict prompt actually runs
+  (contract period, estimate incl. averaging, regulation cap, required documents, stamps,
+  project name on the document, buyer tax ID). Taken from `llm-verdict.js`'s checklist and
+  `rule-engine.js`'s finding groups — if either gains or loses a check, update this list too.
+- **"ผลตรวจมี 4 แบบ"** is now chip + meaning per row, from the status table in this file, instead
+  of four bare chips. New CSS: `.home-lede`, `.step-grid`/`.step`/`.step__num`,
+  `.check-list`, `.status-key` (documented in `docs/02-design/DESIGN.md`). No existing class or
+  token was renamed or changed. Second CTA is now `projects.html`, not `receipts.html`.
+- **`batch-import.html` is unreachable on the demo site.** It needs the local OCR server and a
+  Google Drive connection, neither of which exists there, so its button is dropped from the
+  project card when `DEMO_CONFIG.enabled` (`projects.js`), the page itself shows a
+  `[data-demo-only]` banner pointing at `new-receipt.html`, and the OCR-unavailable message no
+  longer names `research/ocr/server.py` to a visitor. `batch-import.html` now loads
+  `demo-config.js` plus the same inline reveal script as the auth pages.
+- **The demo banner on `projects.html`** now says what to try first (the "ประมาณการและใบเสร็จ"
+  button) and states the 10-check cap alongside the no-real-documents warning.
+- **Checked** at 1440 and 390, light and dark, with a non-default accent, using a temporary
+  login-free copy of `index.html` (deleted afterwards) since the real page needs Firebase auth.
+  243 tests pass. The `projects.html` demo banner and card were checked as static markup only.
+
+## Demo-path fixes on the upload and list pages, Thai dates — 2026-12-11
+
+- **A judge could save a receipt the system invented.** With no file attached, `new-receipt.js`
+  falls back to `randomAiData()` and saves a fabricated receipt; the page even advertised it
+  ("ถ้ายังไม่ได้แนบไฟล์หรือระบบอ่านไม่ได้ จะใช้**ข้อมูลจำลอง**แทน"). On the demo site a file is now
+  required (`DEMO.enabled && files.length === 0` → warn), and the intro plus the file-field label
+  (`#fileFieldLabel`, new id) are rewritten in the `DEMO.skipGoogleDrive` block so neither
+  mentions mock data. **The research site is unchanged** — the mock path stays for the owner's
+  own testing.
+- **`verdictModeNote` stated two things that are no longer true** on either site: that the verdict
+  came "จากผล OCR" (the demo site sends the image, there is no local OCR) and that it ran at
+  "temperature 0" (`ai-client.js` drops `temperature` on the Anthropic provider, because current
+  Claude models answer 400 to it — CLAUDE.md already flagged this note as stale). Replaced with
+  what actually happens, on both sites.
+- **The "AI suggestion" label used `chip-status--pass`** — a green verdict chip for something that
+  is not a verdict, sitting next to the real verdict chip. It now uses a new `.chip-neutral`
+  (accent-soft on accent-900). The English wording is kept: it is the course assignment's
+  "AI suggestion label" requirement.
+- **Receipt dates were printed as raw ISO** (`2026-02-14`) on the result card, the receipts list
+  and pane, the revision summary and the estimate page, while project cards already showed Thai
+  Buddhist-era dates. A reader saw a "2026" receipt beside a "2568–2569" contract and read it as
+  outside the contract. All five now use `thaiDate()`, which calls `RuleEngine.thaiDate` when the
+  page loads the engine and otherwise falls back to a local three-line copy (`new-receipt.js`,
+  `budget.js` inside their IIFEs; `receipts.js` at file scope, since its renderers are top-level).
+  Stored values are untouched — ISO everywhere in Firestore and in every check.
+- **Developer jargon removed from user-facing text**: `receipts.html`'s tab title no longer says
+  "(เชื่อม Firestore จริง)", its loading line no longer names Firestore, and the upload page's
+  failure message drops the "เช็ค Firestore Rules / Google Drive" suffix on the demo site (kept on
+  the research site, where it is the right advice). `seed.html` and `fund-sources.js` keep theirs —
+  they are admin tools.
+- **Checked** by rendering the result screen and the receipts list/detail as static copies at 1440
+  (deleted afterwards), since both need a Firebase login. 243 tests pass. Deployed to the demo site
+  only; **the research site still serves the previous build** until `firebase deploy --only
+  hosting:grant-receipt-assistant` is run.
+
+## No more fabricated receipts — 2026-12-11 (both sites)
+
+- **Why it mattered more than it looked.** `randomAiData()` does not produce inert junk: it picks a
+  **real** category from `RECEIPT_DATA.categories`, an amount of ฿100–4,800 and a date within the
+  last 14 days. So the saved receipt matches a real `budgetLines` row, gets a `budgetLineId`, and
+  counts in that line's `spentBefore`. Every genuine receipt uploaded afterwards on the same line
+  is then judged against a wrong remaining figure — on the research site that corrupts the thesis
+  data, not just the display.
+- **Three paths reached it; all three are closed.**
+  1. **No file attached.** Now blocked for both sites in the `step1Button` handler (it was
+     demo-only since earlier today). There is nothing to check without a document.
+  2. **The AI call threw.** It used to fabricate immediately. It now stops and saves nothing.
+     (An OCR fallback was tried first and then **reversed the same day** at the owner's decision:
+     OCR cannot name the expense category, so the saved receipt matched no estimate line and no
+     `ruleItem`, came out as ไม่เข้าเงื่อนไข even when the receipt was fine, and was then
+     indistinguishable from a genuine ไม่เข้าเงื่อนไข when analysing results for the thesis.
+     `fieldsFromOcr()` stays — it is still the deliberate "no AI configured" OCR-only branch,
+     which is a chosen mode rather than a failure.)
+  3. **Neither AI nor OCR available.** Now stops instead of inventing.
+- **Stopping is safe at that point**: `aiData` is computed before anything is written to Firestore
+  or uploaded to Drive, so a thrown `readFailed()` leaves nothing partial. The error carries
+  `plainMessage: true`, which the `step1Button` catch uses (alongside the existing
+  `userCancelled`) to show the message as written instead of appending the
+  "เช็ค Firestore Rules / Google Drive" suffix. A failed attempt does not increment
+  `demoCheckCount`, since that runs only after a successful save.
+- **`randomAiData()` and `SAMPLE_VENDORS` are kept but unreachable**, the same way
+  `window.mockRuleEngine` is kept in `data.js`, with a comment saying never to call it from a
+  path that saves a receipt. The file header was corrected too — it still described the old
+  fallback.
+- **Copy fixed in the base HTML, not in the demo block.** `#step1Intro` advertised the mock
+  ("ถ้ายังไม่ได้แนบไฟล์หรือระบบอ่านไม่ได้ จะใช้**ข้อมูลจำลอง**แทน") and the file label said
+  "ไม่บังคับสำหรับโหมดสาธิตนี้". Both now state the real rule for both sites, so the earlier
+  demo-only rewrites of those two strings were removed — one source of truth.
+- **`app/dev-mock-check.html` (new, never deployed)** lists this account's receipts whose stored
+  `aiModeNote` (or `verdictHistory`) mentions ข้อมูลตัวอย่าง, with the amount, date, status and
+  whether it is tied to a `budgetLineId`. Read-only; it deletes nothing. It is localhost-gated
+  *and* listed in both `firebase.json` hosting `ignore` arrays, so `firebase deploy` leaves it out
+  (verified: the deploy still uploads 49 files and the live URL returns 404). Needed because the
+  Firebase CLI has no Firestore read/query command and there is no gcloud on this machine, so the
+  only way to read the owner's own data is through their own signed-in browser session.
+- **Checked:** the page loads clean on localhost and correctly asks for sign-in; it has **not** been
+  run against the owner's data yet — that needs their login. 243 tests pass. Deployed to the demo
+  site; **the research site still serves the previous build.**
+
+## AI read fails → nothing is saved — 2026-12-11 (owner's decision, reversing the morning's fallback)
+
+- **The question was where a failed AI read should land**, on the research site only (the demo has
+  no local OCR at all, so a failed read there already had nothing to fall back to and simply
+  stops). Keeping the receipt preserved the upload and the Drive file; dropping it keeps the
+  research data clean. The owner chose **drop it**: a receipt saved without a category is marked
+  ไม่เข้าเงื่อนไข by the engine, which is the same verdict a genuinely ineligible receipt gets, so
+  the two cannot be told apart later when measuring the system's accuracy.
+- **What the user sees:** "AI อ่านใบเสร็จไม่สำเร็จ (…) — ไม่ได้บันทึกใบเสร็จนี้ไว้ ไฟล์ที่เลือกไว้ยังอยู่
+  กดตรวจอีกครั้งได้เลย". The file input is not cleared, so retrying is one click. Nothing was
+  written to Firestore or uploaded to Drive at that point, and `demoCheckCount` is not touched.
+- **Still saved without a category**, deliberately: the `else if (primaryOcrResult)` branch, which
+  runs only when no AI is configured at all. That is a mode someone chooses, not a failure, and it
+  is the one caller left for `fieldsFromOcr()`.
+- 243 tests pass. Deployed to the demo site; the research site still serves the previous build.
+
+## Estimate table made readable — 2026-12-11
+
+- **Two columns were called almost the same thing.** The header read
+  `รายการ | ตั้งไว้ | ใช้ไปแล้ว | คงเหลือ | ใช้ไป | ใบเสร็จและคำแนะนำ` — "ใช้ไปแล้ว" is the baht figure and
+  "ใช้ไป" was the percentage bar. The bar column is now **สัดส่วนที่ใช้**, in the `<th>` and in its
+  `data-label` (which is what the phone layout prints).
+- **The money columns were left-aligned**, so ฿6,000.00 and ฿15,000.00 did not line up and could not
+  be compared by eye. `ตั้งไว้`, `ใช้ไปแล้ว` and `คงเหลือ` are now right-aligned with
+  `font-variant-numeric: tabular-nums` (selected by `data-label`, so the total row and the group
+  rows follow automatically). The ≤600px layout turns those cells into flex rows, where
+  `text-align` does nothing, so the phone view is unchanged.
+- **The group header row was one `colspan="6"` cell** holding "ตั้งไว้ … · ใช้ไป … · คงเหลือ …" as a
+  run-on string that lined up with nothing. It is now five cells — name (with the averaging rule
+  under it), the three figures in their own columns, and the over-budget chip — so a group total
+  sits directly above the lines it sums. `.group-row__sum` is gone; `.group-row__rule` is now a
+  block under the name. Two phone rules were added so the group's figures render as compact
+  labelled rows rather than inheriting the group heading's padding and size.
+- **Not changed, and worth a decision:** "ใช้ไปแล้ว" counts **every** receipt carrying a
+  `budgetLineId`, whatever its status — `budget.js`'s `spentByLine` and
+  `ReceiptStore.estimateWithSpent` (which feeds the rule engine's `spentBefore`) agree on this, so
+  the page and the verdict never disagree. But a receipt that came out ไม่เข้าเงื่อนไข can still
+  carry a line id (for example when the category matched and only the contract-period check
+  failed), and that money will never be disbursed, so it eats the line's remaining balance and can
+  push a later genuine receipt over the estimate. Changing it means changing both places together.
+- Checked at 1440 and 390 against a static copy of the table built from `demo-starter.js`'s own
+  figures (deleted afterwards). 243 tests pass. **Deployed to the demo site only** — the research
+  site deploy was refused by the permission check on this turn and is still on the previous build.
+
+## A receipt that cannot be claimed no longer uses up its estimate line — 2026-12-11 (engine 1.10.0)
+
+- **The owner's rule:** "ถ้าเบิกไม่ได้ไม่ต้องกินวงเงิน". A receipt whose status is **ไม่เข้าเงื่อนไข**
+  will never be paid from this fund, so its amount must not reduce the line's remaining balance.
+  Receipts that are **ต้องแก้ไข** or **ต้องชี้แจง/ขออนุมัติ** still count: once the documents are
+  fixed or the approval is granted, that money does get claimed.
+- **One shared function, because two places read it.** `RuleEngine.countsAgainstEstimate(status)`
+  (`status !== STATUS.REJECT`) is used by `budget.js`'s `spentByLine` *and* by
+  `ReceiptStore.estimateWithSpent`, which feeds `spentBefore` into the rule engine and into the
+  LLM prompt. If these two ever disagree the page shows one number and the verdict uses another.
+  An unknown or missing status counts — safer than making a line look emptier than it is.
+- **`estimateExcluding` had to be guarded too:** it subtracts the receipt's own amount when
+  re-checking or revising, but a REJECT receipt was never added, so subtracting would have pushed
+  `spentBefore` below the truth. It now subtracts only when the receipt was counted.
+- **`research/batch/bundle-lib.js`** applies the same check when it accumulates `spentBefore`
+  across the items of one scanned project, so a batch run measures what the live app does.
+- **The receipt is still listed** under its line on `budget.html`, with a new red note
+  "ไม่นับในยอดใช้ไป (เบิกจากทุนนี้ไม่ได้)" (`.line-receipt__uncounted`). Without it the amount
+  appears in the receipt but not in the column total, which reads as an arithmetic bug.
+- **Receipts already saved keep their stored status**, so a line's total changes as soon as the
+  page is reloaded — no migration needed, and nothing in Firestore was rewritten.
+- New test in `tests/rule-engine.test.js`; 244 tests pass. Deployed to the demo site; the research
+  site is still on the previous build.

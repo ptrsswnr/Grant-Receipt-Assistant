@@ -15,6 +15,7 @@
 <script src="js/auth-guard.js" defer></script>
 <script src="https://accounts.google.com/gsi/client" defer></script>
 <script src="js/google-drive.js" defer></script>
+<script src="js/demo-config.js" defer></script>
 <script src="js/receipt-store.js" defer></script>
 <script src="js/ai-config.local.js" defer onerror="console.warn('ai-config.local.js not found — AI receipt reading falls back to demo data (see js/ai-config.example.js)')"></script>
 <script src="js/ai-client.js" defer></script>
@@ -49,9 +50,9 @@
     <div class="section text-left-block">
       <h1 id="step1Title">อัปโหลดใบเสร็จ</h1>
       <p class="text-body" id="step1Intro">
-        เลือกโครงการที่ใบเสร็จนี้เบิกจาก แล้วแนบรูปหรือไฟล์ PDF ของใบเสร็จและเอกสารประกอบ (ถ้ามี) ระบบจะอ่านยอดเงิน
-        วันที่ ร้านค้า หมวดค่าใช้จ่าย และตรวจสอบตามระเบียบให้ทันทีโดยไม่มีขั้นตอนให้แก้ไขก่อน — ถ้ายังไม่ได้แนบไฟล์หรือ
-        ระบบอ่านไม่ได้ จะใช้<strong>ข้อมูลจำลอง</strong>แทนและแจ้งให้ทราบ
+        เลือกโครงการที่ใบเสร็จนี้เบิกจาก แล้วแนบรูปหรือไฟล์ PDF ของใบเสร็จและเอกสารประกอบ ระบบจะอ่านยอดเงิน วันที่
+        ร้านค้า หมวดค่าใช้จ่าย แล้วตรวจตามประมาณการและระเบียบของทุนให้ทันที โดยไม่มีขั้นตอนให้แก้ไขก่อน
+        ระบบตรวจจากเอกสารที่แนบมาเท่านั้น ถ้าอ่านไฟล์ไม่ได้จะแจ้งให้ทราบ
       </p>
     </div>
 
@@ -83,7 +84,7 @@
       </div>
 
       <div class="field">
-        <label>ไฟล์หลักฐาน (jpg/png/pdf — สูงสุด 5 ไฟล์, 5 MB/ไฟล์ — ไม่บังคับสำหรับโหมดสาธิตนี้)</label>
+        <label id="fileFieldLabel">ไฟล์หลักฐาน — ต้องแนบอย่างน้อย 1 ไฟล์ (jpg/png/pdf, สูงสุด 5 ไฟล์, 5 MB ต่อไฟล์)</label>
         <label class="dropzone" for="receiptFiles" tabindex="0">
           <input class="dropzone__input" type="file" id="receiptFiles" accept=".jpg,.jpeg,.png,.pdf" multiple>
           <div class="dropzone__icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 18a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.6-1.7A4 4 0 0 0 6.5 15"></path><polyline points="12 12 12 21"></polyline><polyline points="8.5 15.5 12 12 15.5 15.5"></polyline></svg></div>
@@ -91,11 +92,11 @@
           <p class="text-body" style="margin:0;text-align:center;">รองรับไฟล์ชนิด .jpg, .png และ .pdf เท่านั้น</p>
         </label>
         <div id="fileStatus" class="text-small" style="margin-top:8px;"></div>
-        <div class="row row-align-center" style="gap:8px;margin-top:8px;">
+        <div class="row row-align-center" id="driveConnectRow" style="gap:8px;margin-top:8px;">
           <button type="button" class="btn btn-secondary btn-sm" id="connectDriveButton">เชื่อมต่อ Google Drive</button>
           <span id="driveConnectStatus" class="text-small"></span>
         </div>
-        <p class="help-text">ไฟล์ที่แนบจะถูกอัปโหลดไปเก็บที่ Google Drive ของคุณ (ต้องกดเชื่อมต่อก่อนถ้าจะแนบไฟล์จริง)</p>
+        <p class="help-text" id="driveHelpText">ไฟล์ที่แนบจะถูกอัปโหลดไปเก็บที่ Google Drive ของคุณ (ต้องกดเชื่อมต่อก่อนถ้าจะแนบไฟล์จริง)</p>
       </div>
 
       <div class="field">
@@ -195,6 +196,7 @@
 </main>
 
 <script src="js/new-receipt.js" defer></script>
+<script src="js/qa-bot.js" defer></script>
 
 </body>
 </html>

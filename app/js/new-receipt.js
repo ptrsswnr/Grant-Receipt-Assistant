@@ -4,8 +4,11 @@
 //
 // ตั้งแต่การปรับทิศทางงานวิจัย (วิทยานิพนธ์ Paper 1 — ดู docs/05-log/) ตัดขั้นตอน "ตรวจสอบ/แก้ไขข้อมูล"
 // ที่เคยให้ผู้ใช้แก้ผลที่อ่านได้ก่อนส่งตรวจออกทั้งหมด — ผล OCR (js/ocr-client.js, OpenThai 2.0 ในเครื่อง)
-// และผล AI (js/receipt-ai.js หรือ randomAiData() ถ้าไม่มี AI/ไม่มีไฟล์) ถูกส่งเข้าตรวจทันทีโดยไม่มีใคร
-// แก้ไขก่อน — ผล OCR ดิบ (ข้อความ+confidence ทุกบรรทัด) เก็บไว้ในฟิลด์ ocrRaw ของทุกใบเสร็จเสมอ ไม่ทิ้ง
+// และผล AI (js/receipt-ai.js) ถูกส่งเข้าตรวจทันทีโดยไม่มีใครแก้ไขก่อน — ผล OCR ดิบ (ข้อความ+confidence
+// ทุกบรรทัด) เก็บไว้ในฟิลด์ ocrRaw ของทุกใบเสร็จเสมอ ไม่ทิ้ง
+//
+// ตั้งแต่ 2026-12-11 ไม่มีทางไหนตกไปใช้ข้อมูลจำลอง (randomAiData) อีกแล้ว: ไม่แนบไฟล์ = กดไม่ได้,
+// AI อ่านไม่สำเร็จ = ใช้ข้อความ OCR อ่านแทน, ไม่มีทั้ง AI และ OCR = หยุดและแจ้ง ไม่บันทึกใบเสร็จ
 //
 // ไฟล์ที่แนบแต่ละไฟล์ยังถูกเดาว่า "เป็นเอกสารอะไร" (js/document-classifier.js — จับคำสำคัญจากข้อความ
 // OCR เทียบกับ documentTypes) เพื่อเช็คความครบของเอกสารประกอบ (evidenceChain) แบบอัตโนมัติ แทนที่
@@ -13,7 +16,8 @@
 // document-classifier.js)
 //
 // ใครเป็นผู้ตัดสินผล pass/fail คุมด้วย window.VERDICT_CONFIG.mode (js/ai-config.local.js หรือ .example.js):
-//   'llm'  (ค่าเริ่มต้น) — js/llm-verdict.js ให้ LLM ตัดสินเองจากผล OCR + ระเบียบของแหล่งทุน (temperature 0)
+//   'llm'  (ค่าเริ่มต้น) — js/llm-verdict.js ให้ LLM ตัดสินเองจากผล OCR + ระเบียบของแหล่งทุน
+//           (เคยส่ง temperature 0 แต่ js/ai-client.js ตัดทิ้งบนผู้ให้บริการ Anthropic เพราะรุ่นปัจจุบันตอบ 400)
 //   'rule' — js/rule-engine.js (pure function, ตัวเดิม) ตัดสินแบบเทียบตัวเลขล้วน ไม่มี AI
 // ไม่ว่าโหมดไหน js/rule-engine.js ยังถูกเรียกเสมอ เพื่อคำนวณกลุ่มประมาณการ/เอกสารที่เป็นตัวเลขล้วนและ
 // เก็บไว้ตรวจสอบย้อนหลัง (ruleCheck) — โหมด 'llm' แค่ไม่ใช้ผลนั้นเป็นผลตัดสินสุดท้าย
@@ -34,9 +38,21 @@ var SAMPLE_VENDORS = [
 ];
 
 (async function () {
+  // วันที่ในใบเสร็จเก็บเป็น ISO (2026-02-14) แต่ทั้งระบบแสดงวันที่แบบไทย พ.ศ. (การ์ดโครงการทำอยู่แล้ว)
+  // ถ้าโชว์ ISO ดิบ ผู้ใช้จะเห็นใบเสร็จ "2026" อยู่ข้างสัญญา "2568–2569" แล้วนึกว่าอยู่นอกสัญญา
+  // rule-engine.js export thaiDate ไว้แล้ว ใช้ของนั้นก่อน แล้วค่อย fallback เผื่อหน้าที่ไม่ได้โหลดมัน
+  var THAI_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+  function thaiDate(iso) {
+    if (window.RuleEngine && window.RuleEngine.thaiDate) return iso ? window.RuleEngine.thaiDate(iso) : "";
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    return m ? parseInt(m[3], 10) + " " + THAI_MONTHS_SHORT[parseInt(m[2], 10) - 1] + " " + (parseInt(m[1], 10) + 543) : String(iso || "");
+  }
+
   var VERDICT_MODE = (window.VERDICT_CONFIG && window.VERDICT_CONFIG.mode) || "llm";
   // ส่งรูปใบเสร็จให้ AI หรือไม่ (2026-11-29) — ค่าเริ่มต้นไม่ส่ง: ส่งเฉพาะข้อความ OCR ในเครื่องที่ปิดข้อมูลส่วนบุคคลแล้ว
-  var SEND_IMAGES_TO_AI = !!(window.PRIVACY_CONFIG && window.PRIVACY_CONFIG.sendImagesToAi === true);
+  // โหมดสาธิต (js/demo-config.js) บังคับส่งรูปให้ AI อ่าน เพราะคนนอกที่มาลองเล่นไม่มี OCR ในเครื่อง
+  var DEMO = window.DEMO_CONFIG || {};
+  var SEND_IMAGES_TO_AI = DEMO.sendImagesToAi === true || !!(window.PRIVACY_CONFIG && window.PRIVACY_CONFIG.sendImagesToAi === true);
   var STATUS_CHIP_CLASS = { "ผ่าน": "chip-status--pass", "ต้องแก้ไข": "chip-status--fix", "ต้องชี้แจง/ขออนุมัติ": "chip-status--approval", "ไม่เข้าเงื่อนไข": "chip-status--reject" };
   var STATUS_CALLOUT_KIND = { "ผ่าน": "pass", "ต้องแก้ไข": "fix", "ต้องชี้แจง/ขออนุมัติ": "approval", "ไม่เข้าเงื่อนไข": "reject" };
 
@@ -60,6 +76,8 @@ var SAMPLE_VENDORS = [
   // compliance เต็มรูปแบบ ไม่มี consent record แยกต่างหาก แค่ timestamp เดียวบนเอกสารผู้ใช้)
   var userDoc = await db.collection("users").doc(user.uid).get();
   var privacyConsentAlreadyGiven = userDoc.exists && !!userDoc.data().privacyConsentAcceptedAt;
+  // โหมดสาธิตจำกัดจำนวนใบเสร็จที่ตรวจได้ต่อบัญชี (ดู js/demo-config.js) — กันคนกดรัวๆ จนเปลืองเครดิต
+  var demoChecksUsed = (userDoc.exists && userDoc.data().demoCheckCount) || 0;
   if (!privacyConsentAlreadyGiven) {
     privacyConsentCard.style.display = "block";
   }
@@ -138,7 +156,7 @@ var SAMPLE_VENDORS = [
     document.getElementById("revisionSummary").innerHTML =
       (r.confirmedItemSummary ? '<p class="receipt-card__title" style="margin:0 0 4px;">' + esc(r.confirmedItemSummary) + '</p>' : '') +
       '<p class="text-body" style="margin:0 0 8px;"><span class="chip-status ' + chip + '">' + esc(r.status) + '</span> ' +
-        esc(formatCurrency(r.confirmedAmount)) + ' · ' + esc([r.confirmedDate, r.confirmedCategory, r.confirmedVendorName].filter(Boolean).join(" · ")) +
+        esc(formatCurrency(r.confirmedAmount)) + ' · ' + esc([thaiDate(r.confirmedDate), r.confirmedCategory, r.confirmedVendorName].filter(Boolean).join(" · ")) +
         (r.revisionCount ? ' · แก้ไขมาแล้ว ' + r.revisionCount + ' ครั้ง' : '') + '</p>' +
       (advice ? '<div class="rule-callout rule-callout--' + (STATUS_CALLOUT_KIND[r.status] || "fix") + '"><p class="rule-callout__explain">' + esc(advice) + '</p></div>' : '');
     document.getElementById("revisionCard").hidden = false;
@@ -421,6 +439,21 @@ var SAMPLE_VENDORS = [
     return [{ ocrNew: current, chosenAmount: chosenAmount, multiReceiptChoices: choices, primaryIndex: multi[0].index, label: label, single: true }];
   }
 
+  function fieldsFromOcr(ocrResult) {
+    var fields = window.OcrClient.extractFields(ocrResult);
+    return { confirmedAmount: fields.amount || "", confirmedDate: fields.date, confirmedCategory: "", confirmedVendorName: fields.vendorName };
+  }
+
+  // หยุดก่อนบันทึก: ยังไม่มีอะไรถูกเขียนลง Firestore หรือ Drive ตอนที่อ่านฟิลด์ (เขียนทีหลังจากนี้)
+  function readFailed(message) {
+    var err = new Error(message + " — ไม่ได้บันทึกใบเสร็จนี้ไว้ ไฟล์ที่เลือกไว้ยังอยู่ กดตรวจอีกครั้งได้เลย");
+    err.plainMessage = true;
+    return err;
+  }
+
+  // ไม่ถูกเรียกจากทางไหนแล้ว (2026-12-11) — เก็บไว้อ้างอิงแบบเดียวกับ window.mockRuleEngine ใน data.js
+  // **ห้ามเรียกจากเส้นทางที่บันทึกใบเสร็จอีก**: ใบเสร็จที่กุขึ้นมาได้หมวดค่าใช้จ่ายจริง จึงถูกนับรวมเป็น
+  // ยอดใช้ไปของรายการในประมาณการ และทำให้ใบเสร็จจริงใบถัดไปถูกตรวจเทียบกับยอดคงเหลือที่ผิด
   function randomAiData() {
     var category = window.RECEIPT_DATA.categories[Math.floor(Math.random() * window.RECEIPT_DATA.categories.length)];
     var amount = Math.round((Math.random() * 4700 + 100) * 100) / 100;
@@ -456,6 +489,16 @@ var SAMPLE_VENDORS = [
   }
 
   var connectDriveButton = document.getElementById("connectDriveButton");
+  if (DEMO.skipGoogleDrive) {
+    // โหมดสาธิตไม่เก็บไฟล์ขึ้น Drive จึงซ่อนปุ่มเชื่อมต่อไว้กันสับสน และบอกตามตรงว่าไฟล์ไม่ถูกเก็บไว้
+    var driveConnectRow = document.getElementById("driveConnectRow");
+    if (driveConnectRow) driveConnectRow.style.display = "none";
+    var driveHelpText = document.getElementById("driveHelpText");
+    if (driveHelpText) {
+      driveHelpText.textContent = "โหมดสาธิต: ไฟล์ที่แนบจะถูกส่งให้ AI อ่านเพื่อตรวจ แต่ไม่ถูกเก็บไว้ที่ไหน — กรุณาใช้เอกสารสมมติเท่านั้น" +
+        (DEMO.maxChecks > 0 ? " · ทดลองตรวจได้ " + DEMO.maxChecks + " ใบต่อบัญชี" : "");
+    }
+  }
   var driveConnectStatus = document.getElementById("driveConnectStatus");
 
   function refreshDriveConnectStatus() {
@@ -532,6 +575,56 @@ var SAMPLE_VENDORS = [
     return results;
   }
 
+  // เว็บสาธิตไม่มี OCR ในเครื่อง ตราประทับ ชื่อผู้ซื้อ และเลขผู้เสียภาษีจึงไม่อยู่ในข้อความที่ส่งไปตัดสิน
+  // ต้องให้โมเดลดูรูปเอกสารเองตอนตัดสิน ไม่งั้นด่านพวกนี้จะตอบว่า "ไม่พบ" เสมอแม้เอกสารจะครบ
+  // จำกัดจำนวนรูปไว้ เพราะรูป A4 1 ใบ ≈ 2,250 token (วัดด้วย count_tokens 2026-12-11)
+  var MAX_VERDICT_IMAGES = 3;
+  var AI_IMAGE_MAX_EDGE = 1568;
+
+  // ย่อรูปก่อนส่ง: ปลายทางย่อเหลือด้านยาว 1568 px อยู่แล้ว ส่งใหญ่กว่านั้นไม่ได้อะไรเพิ่ม แต่คำขอจะโต
+  // จนตัวกลางปฏิเสธได้ (proxy/worker.js มีเพดานขนาด body) และช้าบนเน็ตงานประชุม
+  // ล้มเหลวเมื่อไหร่คืนไฟล์เดิมเสมอ ดีกว่าทำให้ทั้งการตรวจพัง
+  function downscaleForAi(file) {
+    return new Promise(function (resolve) {
+      if (!window.URL || !window.URL.createObjectURL || !document.createElement("canvas").toBlob) return resolve(file);
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var scale = Math.min(1, AI_IMAGE_MAX_EDGE / Math.max(img.width, img.height));
+          var canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(function (blob) {
+            URL.revokeObjectURL(url);
+            resolve(blob && blob.size < file.size ? new File([blob], file.name, { type: "image/jpeg" }) : file);
+          }, "image/jpeg", 0.9);
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          console.warn("ย่อรูปไม่สำเร็จ ใช้ไฟล์เดิม", file.name, err);
+          resolve(file);
+        }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
+
+  async function verdictImagesFor(files) {
+    if (!SEND_IMAGES_TO_AI || !window.fileToDataUrl) return [];
+    var urls = [];
+    for (var i = 0; i < files.length && urls.length < MAX_VERDICT_IMAGES; i++) {
+      try {
+        var img = await toImageFile(files[i]); // pdf: หน้าแรกเท่านั้น (เท่ากับที่ใช้อ่านยอดเงินอยู่แล้ว)
+        if (img) urls.push(await window.fileToDataUrl(await downscaleForAi(img)));
+      } catch (err) {
+        console.warn("เตรียมรูปให้ขั้นตอนตัดสินไม่สำเร็จ", files[i].name, err);
+      }
+    }
+    return urls;
+  }
+
   // ─── ขั้นตอนที่ 1 → 2 → 3 ทั้งหมดในปุ่มเดียว: อัปโหลด → OCR → AI/LLM → ตรวจตามระเบียบ → บันทึก ───
   // ไม่มีขั้นตอนให้ผู้ใช้แก้ไขผลที่อ่านได้ก่อนส่งตรวจอีกต่อไป (ตามทิศทางวิจัยใหม่)
   document.getElementById("step1Button").addEventListener("click", async function () {
@@ -554,18 +647,30 @@ var SAMPLE_VENDORS = [
       warn("กรุณาแนบไฟล์ที่แก้ไขแล้วอย่างน้อย 1 ไฟล์");
       return;
     }
+    // ไม่แนบไฟล์ = ไม่มีอะไรให้ตรวจ เดิมจะตกไปใช้ randomAiData() แล้วบันทึกใบเสร็จที่ระบบกุขึ้นเอง
+    // ซึ่งได้หมวดค่าใช้จ่ายจริง จึงถูกจับคู่กับรายการในประมาณการและนับเป็นยอดใช้ไปของรายการนั้น
+    // ทำให้ใบเสร็จจริงที่อัปทีหลังในรายการเดียวกันถูกตรวจเทียบกับยอดคงเหลือที่ผิด — ปิดทั้งสองเว็บ
+    if (files.length === 0) {
+      warn("กรุณาแนบไฟล์ใบเสร็จอย่างน้อย 1 ไฟล์");
+      return;
+    }
     var fileError = files.length > 0 ? validateFiles(files) : null;
     if (fileError) {
       warn(fileError);
       return;
     }
-    if (files.length > 0 && !window.googleDriveIsConnected()) {
+    if (files.length > 0 && !DEMO.skipGoogleDrive && !window.googleDriveIsConnected()) {
       warn('มีไฟล์แนบแต่ยังไม่ได้เชื่อมต่อ Google Drive (หรือหมดอายุแล้ว) — กดปุ่ม "เชื่อมต่อ Google Drive" ก่อนแล้วลองอีกครั้ง');
       return;
     }
     // ไม่ส่งรูปให้ AI (ค่าเริ่มต้น): ต้องอ่านด้วย OCR ในเครื่องก่อนเสมอ ไม่งั้นไม่มีอะไรให้ตรวจ
     if (files.length > 0 && !SEND_IMAGES_TO_AI && !(window.OcrClient && await window.OcrClient.isAvailable())) {
       warn("ยังต่อ OCR ในเครื่องไม่ได้ — เปิด OCR ก่อน (research/ocr/server.py) แล้วรีเฟรชหน้านี้ ระบบอ่านใบเสร็จในเครื่องและส่งออกเฉพาะข้อความที่ปิดข้อมูลส่วนบุคคลแล้ว");
+      return;
+    }
+
+    if (DEMO.maxChecks > 0 && demoChecksUsed >= DEMO.maxChecks) {
+      warn("โหมดสาธิตให้ทดลองตรวจได้ " + DEMO.maxChecks + " ใบต่อบัญชี และใช้ครบแล้ว — ข้อมูลตัวอย่างและผลตรวจที่มีอยู่ยังเปิดดูได้ทั้งหมด");
       return;
     }
 
@@ -638,19 +743,18 @@ var SAMPLE_VENDORS = [
             : "อ่านด้วย AI (" + window.AiClient.describe(null, false) + ") จากข้อความ OCR ในเครื่องที่ปิดข้อมูลส่วนบุคคลแล้ว (ไม่ส่งรูป) จากไฟล์ " + primaryFile.name;
           usedRealAi = true;
         } catch (err) {
-          warn("AI อ่านใบเสร็จไม่สำเร็จ (" + err.message + ") — ใช้ข้อมูลตัวอย่างแทนชั่วคราว");
-          aiData = randomAiData();
-          aiModeNote = "AI อ่านไม่สำเร็จ — ใช้ข้อมูลตัวอย่างแทน";
+          // AI สะดุด (เน็ตหลุด โควต้าเต็ม ตอบผิดรูปแบบ) = หยุด ไม่บันทึกอะไรทั้งสิ้น (เจ้าของโครงการเลือก
+          // 2026-12-11) เคยลองให้ตกไปใช้ข้อความ OCR อ่านแทน แต่ OCR บอกหมวดค่าใช้จ่ายไม่ได้ ใบที่ได้จึง
+          // จับคู่กับประมาณการและระเบียบไม่ได้ ออกมาเป็น "ไม่เข้าเงื่อนไข" ทั้งที่ใบเสร็จอาจเบิกได้ปกติ —
+          // ปนอยู่กับใบที่ "ไม่เข้าเงื่อนไข" จริงๆ แล้วแยกไม่ออกตอนวิเคราะห์ผลสำหรับวิทยานิพนธ์
+          throw readFailed("AI อ่านใบเสร็จไม่สำเร็จ (" + err.message + ")");
         }
       } else if (primaryOcrResult) {
-        var fields = window.OcrClient.extractFields(primaryOcrResult);
-        aiData = { confirmedAmount: fields.amount || "", confirmedDate: fields.date, confirmedCategory: "", confirmedVendorName: fields.vendorName };
+        aiData = fieldsFromOcr(primaryOcrResult);
         aiModeNote = "อ่านด้วย OCR ในเครื่อง (ไม่ใช้ AI) จากไฟล์ " + primaryFile.name + " — ไม่ได้ตั้งค่า AI จึงไม่มีหมวดค่าใช้จ่ายอัตโนมัติ";
       } else {
-        aiData = randomAiData();
-        aiModeNote = primaryFile
-          ? "ยังไม่ได้ตั้งค่า AI และไม่ได้เปิด OCR ในเครื่อง — ใช้ข้อมูลตัวอย่างแทน (ดู js/ai-config.example.js)"
-          : "ไม่ได้แนบไฟล์ — ใช้ข้อมูลตัวอย่างแทน (โหมดสาธิต)";
+        // ไม่มีทั้ง AI และ OCR = อ่านเอกสารไม่ได้เลย หยุดดีกว่าบันทึกตัวเลขที่กุขึ้นมา
+        throw readFailed("อ่านไฟล์ที่แนบมาไม่ได้ ยังไม่ได้ตั้งค่า AI และไม่ได้เปิด OCR ในเครื่อง");
       }
       if (revision && !keepFields) aiModeNote = "ฉบับแก้ไข (แทนที่ทั้งชุด): " + aiModeNote;
 
@@ -719,9 +823,10 @@ var SAMPLE_VENDORS = [
       if (VERDICT_MODE === "llm") {
         aiProcessingText.textContent = "กำลังให้ LLM ตัดสินผลจากระเบียบและข้อความ OCR...";
         var ruleSetForLlm = await getRuleSet(fundSourceId);
+        var verdictImageUrls = await verdictImagesFor(files);
         var estimate = await estimateWithSpent(projectId);
         llmResult = ruleSetForLlm
-          ? await window.LlmVerdict.evaluateWithLlm(ocrTextCombined, ruleSetForLlm, documentNames, { category: confirmedCategory, amount: confirmedAmount, date: confirmedDate || null, projectName: uploadProjectName, contract: projectContract[projectId], estimate: estimate }, { config: window.AI_CONFIG })
+          ? await window.LlmVerdict.evaluateWithLlm(ocrTextCombined, ruleSetForLlm, documentNames, { category: confirmedCategory, amount: confirmedAmount, date: confirmedDate || null, projectName: uploadProjectName, contract: projectContract[projectId], estimate: estimate }, { config: window.AI_CONFIG, images: verdictImageUrls })
           : { verdict: null, issues: [], rule_refs: [], recommendation: "", raw: null, model: null, promptVersion: window.LlmVerdict.PROMPT_VERSION, durationMs: 0, error: "ไม่พบแหล่งทุนของโครงการนี้" };
       }
       var decided = window.ReceiptPipeline.decideVerdict(VERDICT_MODE, ruleCheckResult, llmResult, window.RuleEngine.STATUS);
@@ -835,17 +940,20 @@ var SAMPLE_VENDORS = [
       var firstNewIndex = classification.length - files.length;
       for (var i = 0; i < files.length; i++) {
         var file = files[i];
-        aiProcessingText.textContent = "กำลังอัปโหลดไฟล์ขึ้น Google Drive " + (i + 1) + "/" + files.length + "...";
-
-        var driveFile = await window.googleDriveUploadReceiptFile(file, receiptRef.id);
+        // โหมดสาธิต: ไม่เก็บไฟล์จริงขึ้น Drive (คนนอกไม่ได้ผูกบัญชี Drive ของตัวเอง) เก็บแค่ชื่อไฟล์ไว้ดู
+        var driveFile = null;
+        if (!DEMO.skipGoogleDrive) {
+          aiProcessingText.textContent = "กำลังอัปโหลดไฟล์ขึ้น Google Drive " + (i + 1) + "/" + files.length + "...";
+          driveFile = await window.googleDriveUploadReceiptFile(file, receiptRef.id);
+        }
         var c = classification[firstNewIndex + i];
 
         var fileDoc = {
           originalFileName: file.name,
           fileType: fileExtension(file.name),
           fileSizeBytes: file.size,
-          fileReference: driveFile.webViewLink,
-          driveFileId: driveFile.id,
+          fileReference: driveFile ? driveFile.webViewLink : null,
+          driveFileId: driveFile ? driveFile.id : null,
           sortOrder: nextSortOrder + i,
           documentTypeId: (c && c.documentTypeId) || null,
           uploadedAt: firebase.firestore.FieldValue.serverTimestamp(),
@@ -904,12 +1012,21 @@ var SAMPLE_VENDORS = [
         if (parts.length > 1) aiProcessingText.textContent = "กำลังตรวจใบเสร็จที่ " + (pi + 1) + "/" + parts.length + " (" + parts[pi].label + ")...";
         results.push(await processPart(parts[pi]));
       }
+      if (DEMO.maxChecks > 0 && results.length) {
+        demoChecksUsed += results.length;
+        db.collection("users").doc(user.uid)
+          .set({ demoCheckCount: firebase.firestore.FieldValue.increment(results.length) }, { merge: true })
+          .catch(function (err) { console.warn("บันทึกจำนวนครั้งที่ใช้ในโหมดสาธิตไม่สำเร็จ", err); });
+      }
       showCheckResults(results);
       goToStep(3);
     } catch (err) {
       goToStep(1);
       // ผู้ใช้ยกเลิกเอง ไม่ใช่ระบบผิดพลาด — ไม่ต้องบอกให้เช็ค Firestore/Drive
-      warn(err.userCancelled ? err.message : "ประมวลผลไม่สำเร็จ: " + err.message + " (เช็ค Firestore Rules หรือการเชื่อมต่อ Google Drive ว่าเปิดให้เขียนได้หรือยัง)");
+      warn(err.userCancelled || err.plainMessage
+        ? err.message
+        : "ประมวลผลไม่สำเร็จ: " + err.message +
+          (DEMO.enabled ? " — ลองอีกครั้ง หรือรีเฟรชหน้านี้แล้วอัปโหลดใหม่" : " (เช็ค Firestore Rules หรือการเชื่อมต่อ Google Drive ว่าเปิดให้เขียนได้หรือยัง)"));
     } finally {
       step1Button.disabled = false;
     }
@@ -951,7 +1068,7 @@ var SAMPLE_VENDORS = [
 
   function showCheckResult(values, checkResult, projectName, aiModeNote, classification, usedRealAi) {
     document.getElementById("verdictModeNote").textContent = VERDICT_MODE === "llm"
-      ? "LLM เป็นผู้ตัดสินผลจากผล OCR และระเบียบของแหล่งทุน (temperature 0) — ไม่มีขั้นตอนให้แก้ไขข้อมูลก่อนตรวจ"
+      ? "ผลนี้ AI เป็นผู้ตัดสิน จากข้อความในเอกสารที่แนบ เทียบกับประมาณการของโครงการและระเบียบของแหล่งทุนที่บันทึกไว้ในระบบ — ไม่มีขั้นตอนให้แก้ไขข้อมูลก่อนตรวจ"
       : "Rule Engine เป็นผู้ตัดสินผล คำอธิบายด้านล่างเป็นภาษาที่เข้าใจง่าย ไม่ใช่ศัพท์บัญชี";
 
     var chipClass = STATUS_CHIP_CLASS[checkResult.status] || "chip-status--pending";
@@ -967,8 +1084,8 @@ var SAMPLE_VENDORS = [
           '<div class="receipt-card__body">' +
             (values.confirmedItemSummary ? '<div class="receipt-card__title">' + esc(values.confirmedItemSummary) + '</div>' : '') +
             '<div class="receipt-card__amount">' + esc(formatCurrency(values.confirmedAmount)) + '</div>' +
-            '<div class="receipt-card__meta">' + esc(projectName) + ' · ' + esc(values.confirmedDate) + ' · ' + esc(values.confirmedCategory) + ' · ' + esc(values.confirmedVendorName) + '</div>' +
-            (usedRealAi ? '<div class="chip-status chip-status--pass" style="margin-top:6px;">AI suggestion</div>' : '') +
+            '<div class="receipt-card__meta">' + esc(projectName) + ' · ' + esc(thaiDate(values.confirmedDate) || "ไม่ทราบวันที่") + ' · ' + esc(values.confirmedCategory) + ' · ' + esc(values.confirmedVendorName) + '</div>' +
+            (usedRealAi ? '<div class="chip-neutral" style="margin-top:6px;">AI suggestion</div>' : '') +
           '</div>' +
           '<div class="receipt-card__status"><span class="chip-status ' + chipClass + '">' + esc(checkResult.status) + '</span></div>' +
         '</div>' +

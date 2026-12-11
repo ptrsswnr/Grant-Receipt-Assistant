@@ -565,3 +565,15 @@ test("university tax ID with a digit dropped or added by OCR still matches (engi
   assert.equal(RuleEngine.findUniversityTaxId("0105556012345"), null);
   assert.equal(RuleEngine.findUniversityTaxId("โทร 0812345678"), null);
 });
+
+test("a receipt that cannot be claimed does not use up its estimate line (2026-12-11)", () => {
+  // "ไม่เข้าเงื่อนไข" = เบิกกับทุนนี้ไม่ได้ เงินก้อนนั้นไม่มีวันถูกจ่าย จึงต้องไม่กินวงเงิน
+  assert.equal(RuleEngine.countsAgainstEstimate(STATUS.REJECT), false);
+  // ที่เหลือยังนับ เพราะแก้เอกสารหรือได้อนุมัติแล้วก็เบิกได้
+  assert.equal(RuleEngine.countsAgainstEstimate(STATUS.PASS), true);
+  assert.equal(RuleEngine.countsAgainstEstimate(STATUS.FIX), true);
+  assert.equal(RuleEngine.countsAgainstEstimate(STATUS.APPROVAL), true);
+  // ใบเก่าที่ไม่มีสถานะ หรือสถานะที่ไม่รู้จัก ให้นับไว้ก่อน (ปลอดภัยกว่าทำให้วงเงินดูเหลือเกินจริง)
+  assert.equal(RuleEngine.countsAgainstEstimate(undefined), true);
+  assert.equal(RuleEngine.countsAgainstEstimate("รอตรวจสอบ"), true);
+});

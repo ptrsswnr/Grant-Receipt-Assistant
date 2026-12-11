@@ -4,6 +4,16 @@
 // js/budget-parser.js) และแสดงยอดใช้จ่ายสะสมต่อรายการจากใบเสร็จที่ผูก budgetLineId ไว้
 // ─────────────────────────────────────────────────────────────
 (async function () {
+  // วันที่ในใบเสร็จเก็บเป็น ISO (2026-02-14) แต่ทั้งระบบแสดงวันที่แบบไทย พ.ศ. (การ์ดโครงการทำอยู่แล้ว)
+  // ถ้าโชว์ ISO ดิบ ผู้ใช้จะเห็นใบเสร็จ "2026" อยู่ข้างสัญญา "2568–2569" แล้วนึกว่าอยู่นอกสัญญา
+  // rule-engine.js export thaiDate ไว้แล้ว ใช้ของนั้นก่อน แล้วค่อย fallback เผื่อหน้าที่ไม่ได้โหลดมัน
+  var THAI_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+  function thaiDate(iso) {
+    if (window.RuleEngine && window.RuleEngine.thaiDate) return iso ? window.RuleEngine.thaiDate(iso) : "";
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    return m ? parseInt(m[3], 10) + " " + THAI_MONTHS_SHORT[parseInt(m[2], 10) - 1] + " " + (parseInt(m[1], 10) + 543) : String(iso || "");
+  }
+
   var warningBox = document.getElementById("warningBox");
   var currentBudget = document.getElementById("currentBudget");
   var importPreview = document.getElementById("importPreview");
@@ -60,6 +70,8 @@
     allReceipts.push({ id: doc.id, ref: doc.ref, data: r, files: [] });
     if (!r.budgetLineId) return;
     linkedReceiptCount++;
+    // ใบที่เบิกไม่ได้ยังแสดงใต้รายการเหมือนเดิม แต่ไม่นับรวมในยอดใช้ไป (ดู RuleEngine.countsAgainstEstimate)
+    if (window.RuleEngine && !window.RuleEngine.countsAgainstEstimate(r.status)) return;
     spentByLine[r.budgetLineId] = (spentByLine[r.budgetLineId] || 0) + (r.confirmedAmount || 0);
   });
   allReceipts.sort(function (a, b) { return String(a.data.confirmedDate || "").localeCompare(String(b.data.confirmedDate || "")); });
@@ -119,7 +131,9 @@
         (r.confirmedItemSummary ? ' <span class="receipt-card__id">' + esc(rec.id) + '</span>' : '') + '</span>' +
       '<span class="chip-status ' + chip + '">' + esc(r.status || "ไม่ทราบสถานะ") + '</span>' +
       '<span class="line-receipt__amount">' + (typeof r.confirmedAmount === "number" ? money(r.confirmedAmount) : "-") + '</span>' +
-      '<span class="text-small">' + esc([r.confirmedDate, r.confirmedVendorName, r.revisionCount ? "แก้ไขแล้ว " + r.revisionCount + " ครั้ง" : ""].filter(Boolean).join(" · ")) + '</span>' +
+      '<span class="text-small">' + esc([thaiDate(r.confirmedDate), r.confirmedVendorName, r.revisionCount ? "แก้ไขแล้ว " + r.revisionCount + " ครั้ง" : ""].filter(Boolean).join(" · ")) + '</span>' +
+      (window.RuleEngine && !window.RuleEngine.countsAgainstEstimate(r.status)
+        ? '<span class="text-small line-receipt__uncounted">ไม่นับในยอดใช้ไป (เบิกจากทุนนี้ไม่ได้)</span>' : '') +
       fileLinksHtml(rec.files) +
       (window.ReceiptPipeline.isRevisable(r.status)
         ? '<a class="btn btn-secondary btn-sm" href="new-receipt.html?projectId=' + encodeURIComponent(projectId) + '&revise=' + encodeURIComponent(rec.id) + '">ส่งฉบับแก้ไข</a>'
@@ -171,7 +185,7 @@
     }
     // data-label ใช้ตอนจอแคบ: style.css แปลงแต่ละแถวเป็นการ์ดที่มีป้ายกำกับตัวเลขทุกช่อง
     var html = '<div class="budget-table-wrap"><table class="admin-table budget-table"><thead><tr>' +
-      '<th>รายการ</th><th>ตั้งไว้</th><th>ใช้ไปแล้ว</th><th>คงเหลือ</th><th>ใช้ไป</th><th>ใบเสร็จและคำแนะนำ</th></tr></thead><tbody>';
+      '<th>รายการ</th><th>ตั้งไว้</th><th>ใช้ไปแล้ว</th><th>คงเหลือ</th><th>สัดส่วนที่ใช้</th><th>ใบเสร็จและคำแนะนำ</th></tr></thead><tbody>';
     var group = null;
     var totals = { budget: 0, spent: 0 };
     // ยอดรวมรายหมวด — ใช้แสดงในแถวหัวหมวด และตัดสินว่ารายการที่เกินถัวจ่ายในหมวดได้หรือไม่
@@ -196,12 +210,14 @@
         group = line.group;
         var gs = groupSums[group || ""];
         var gOver = gs.spent > gs.total;
-        html += '<tr class="group-row"><td colspan="6">' + esc(group || "(ไม่ระบุหมวด)") +
-          '<span class="group-row__sum">ตั้งไว้ ' + money(gs.total) + ' · ใช้ไป ' + money(gs.spent) +
-          ' · คงเหลือ ' + money(gs.total - gs.spent) + '</span>' +
-          '<span class="group-row__rule">' + (groupAverages(group) ? "ถัวเฉลี่ยระหว่างรายการในหมวดได้" : "หมวดนี้ถัวเฉลี่ยไม่ได้") + '</span>' +
-          (gOver ? '<span class="chip-status chip-status--approval">หมวดเกินประมาณการ</span>' : '') +
-          '</td></tr>';
+        html += '<tr class="group-row">' +
+          '<td class="group-row__name">' + esc(group || "(ไม่ระบุหมวด)") +
+            '<span class="group-row__rule">' + (groupAverages(group) ? "ถัวเฉลี่ยระหว่างรายการในหมวดได้" : "หมวดนี้ถัวเฉลี่ยไม่ได้") + '</span></td>' +
+          '<td data-label="ตั้งไว้">' + money(gs.total) + '</td>' +
+          '<td data-label="ใช้ไปแล้ว">' + money(gs.spent) + '</td>' +
+          '<td data-label="คงเหลือ">' + money(gs.total - gs.spent) + '</td>' +
+          '<td colspan="2">' + (gOver ? '<span class="chip-status chip-status--approval">หมวดเกินประมาณการ</span>' : '') + '</td>' +
+          '</tr>';
       }
       var spent = spentByLine[doc.id] || 0;
       var percent = line.total > 0 ? Math.round((spent / line.total) * 1000) / 10 : 0;
@@ -217,7 +233,7 @@
         '<td data-label="ตั้งไว้">' + money(line.total) + '</td>' +
         '<td data-label="ใช้ไปแล้ว">' + money(spent) + '</td>' +
         '<td data-label="คงเหลือ">' + money(line.total - spent) + '</td>' +
-        '<td data-label="ใช้ไป" class="usage-cell"><div class="usage">' +
+        '<td data-label="สัดส่วนที่ใช้" class="usage-cell"><div class="usage">' +
           '<span class="usage__track"><span class="usage__fill" style="width:' + Math.min(percent, 100) + '%"></span></span>' +
           '<span class="usage__pct">' + percent + '%</span>' +
           (over ? '<span class="chip-status chip-status--approval">เกินประมาณการ</span>' : '') +

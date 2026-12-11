@@ -15,6 +15,15 @@
 
   var STATUS = { PASS: "ผ่าน", FIX: "ต้องแก้ไข", APPROVAL: "ต้องชี้แจง/ขออนุมัติ", REJECT: "ไม่เข้าเงื่อนไข" };
 
+  // ยอดของใบเสร็จไปกินวงเงินของรายการในประมาณการหรือไม่ (เจ้าของโครงการตัดสิน 2026-12-11)
+  // "ไม่เข้าเงื่อนไข" = เบิกกับทุนนี้ไม่ได้เลย เงินก้อนนั้นจะไม่มีวันถูกจ่าย จึงไม่ควรไปกินวงเงิน —
+  // ไม่งั้นใบจริงใบถัดไปในรายการเดียวกันอาจถูกตัดสินว่าเกินประมาณการทั้งที่ไม่เกิน
+  // ส่วน "ต้องแก้ไข" และ "ต้องชี้แจง/ขออนุมัติ" ยังนับ เพราะแก้เอกสารหรือได้อนุมัติแล้วก็เบิกได้
+  // ใช้ที่เดียวกันทั้งหน้าจอ (budget.js) และตอนตรวจ (receipt-store.js) ไม่งั้นตัวเลขสองที่จะไม่ตรงกัน
+  function countsAgainstEstimate(status) {
+    return status !== STATUS.REJECT;
+  }
+
   var REASON = {
     NO_FUND_SOURCE: "NO_FUND_SOURCE",
     NO_ACTIVE_RULE_VERSION: "NO_ACTIVE_RULE_VERSION",
@@ -719,6 +728,7 @@
     UNIVERSITY_TAX_ID: UNIVERSITY_TAX_ID,
     findUniversityTaxId: findUniversityTaxId,
     thaiDate: thaiDate,
+    countsAgainstEstimate: countsAgainstEstimate,
     contractOf: contractOf,
     evaluate: evaluate,
     groupAllowsAveraging: groupAllowsAveraging,

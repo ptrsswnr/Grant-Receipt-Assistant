@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ใบเสร็จของฉัน (เชื่อม Firestore จริง) — Grant Receipt Assistant</title>
+<title>ใบเสร็จของฉัน — Grant Receipt Assistant</title>
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
@@ -31,7 +31,7 @@
   </div>
 
   <div id="load-state" class="section">
-    <p class="text-body">กำลังโหลดข้อมูลจาก Firestore...</p>
+    <p class="text-body">กำลังโหลดใบเสร็จของคุณ...</p>
   </div>
 
   <div id="receipt-list" class="section" style="display:none;"></div>
@@ -45,6 +45,9 @@
 <script src="js/data.js" defer></script>
 <script src="js/receipt-pipeline.js" defer></script>
 <script src="js/receipts.js" defer></script>
+<script src="js/ai-config.local.js" defer onerror="console.warn('ai-config.local.js not found — ผู้ช่วยถามตอบจะไม่ขึ้น (ดู js/ai-config.example.js)')"></script>
+<script src="js/ai-client.js" defer></script>
+<script src="js/qa-bot.js" defer></script>
 
 </body>
 </html>
