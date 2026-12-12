@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#3F57B8">
 <title>อัปโหลดใบเสร็จใหม่ — Grant Receipt Assistant</title>
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme.js"></script>
@@ -35,7 +39,7 @@
 
 <div id="nav"></div>
 
-<main class="page-shell">
+<main class="page-shell page-shell--form">
 
   <div class="stepper" aria-label="ขั้นตอนการอัปโหลดใบเสร็จ">
     <div class="stepper__step is-current" id="stepDot1"><div class="stepper__dot">1</div><div class="stepper__label">อัปโหลดใบเสร็จ</div></div>
@@ -56,7 +60,7 @@
       </p>
     </div>
 
-    <div class="section" style="max-width:640px;">
+    <div class="section">
       <!-- ฉบับแก้ไขของใบเสร็จเดิม (new-receipt.html?projectId=...&revise=receiptNNN) — เติมโดย js/new-receipt.js -->
       <div class="card" id="revisionCard" hidden>
         <h2 style="margin-top:0;">ใบเสร็จเดิม</h2>
@@ -128,7 +132,7 @@
   <section id="step2" hidden>
     <div class="section text-left-block">
       <h1>กำลังตรวจสอบ</h1>
-      <p class="text-body">ระบบอ่านใบเสร็จและเอกสารแนบด้วย OCR แล้วส่งให้ตรวจตามระเบียบโดยอัตโนมัติ ไม่มีขั้นตอนให้แก้ไขข้อมูลก่อน</p>
+      <p class="text-body" id="processingIntro">ระบบอ่านใบเสร็จและเอกสารแนบด้วย OCR แล้วส่งให้ตรวจตามระเบียบโดยอัตโนมัติ ไม่มีขั้นตอนให้แก้ไขข้อมูลก่อน</p>
     </div>
 
     <div id="aiProcessing" class="section">

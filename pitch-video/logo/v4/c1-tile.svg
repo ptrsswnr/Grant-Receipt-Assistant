@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" rx="64" fill="#3F57B8"/><g transform="translate(128 128) scale(.74) translate(-128 -128)">
+  <!-- C1 Happy G: ตาสองข้าง ปากเป็นเครื่องหมายถูกสีเขียว แก้มชมพู -->
+  <path d="M183.6 70.5A80 80 0 1 0 206.8 141.9H168" fill="none" stroke="#FFFFFF" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="97" cy="100" r="9" fill="#FFFFFF"/>
+  <circle cx="100" cy="97" r="3" fill="#fff"/>
+  <circle cx="129" cy="100" r="9" fill="#FFFFFF"/>
+  <circle cx="132" cy="97" r="3" fill="#fff"/>
+  <ellipse cx="80" cy="120" rx="8.5" ry="5.5" fill="#FF8FA3" opacity=".9"/>
+  <ellipse cx="146" cy="116" rx="8.5" ry="5.5" fill="#FF8FA3" opacity=".9"/>
+  <path d="M99 124l12 12 22-22" fill="none" stroke="#22B07D" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+</g></svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- C2 Wink G: ตาข้างหนึ่งขยิบเป็นเครื่องหมายถูก ปากยิ้ม แก้มชมพู -->
+  <path d="M183.6 70.5A80 80 0 1 0 206.8 141.9H168" fill="none" stroke="#3F57B8" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="97" cy="104" r="9" fill="#3F57B8"/>
+  <circle cx="100" cy="101" r="3" fill="#fff"/>
+  <path d="M119 101l8 8 15-15" fill="none" stroke="#22B07D" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M100 128q13 12 26 0" fill="none" stroke="#3F57B8" stroke-width="9" stroke-linecap="round"/>
+  <ellipse cx="81" cy="122" rx="8.5" ry="5.5" fill="#FF8FA3" opacity=".9"/>
+  <ellipse cx="145" cy="120" rx="8.5" ry="5.5" fill="#FF8FA3" opacity=".9"/>
+</svg>

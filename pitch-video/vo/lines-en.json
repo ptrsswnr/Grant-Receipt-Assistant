@@ -1,0 +1,73 @@
+[
+ {
+  "id": "v01",
+  "text": "Almost half of the thirty-four researchers we surveyed spend over six hours fixing a single round of grant paperwork.",
+  "th": "นักวิจัยเกือบครึ่งจาก 34 คนที่ตอบแบบสำรวจ ใช้เวลาแก้เอกสารเบิก 1 รอบ นานกว่า 6 ชั่วโมง",
+  "asr": "Almost half of the 34 researchers we surveyed spend over six hours fixing a single round of grant paperwork.",
+  "voice": "af_heart",
+  "speed": 1.0
+ },
+ {
+  "id": "v02",
+  "text": "Because they only find out what's missing after they submit, and the documents bounce back.",
+  "th": "เพราะกว่าจะรู้ว่าขาดอะไร ก็ต่อเมื่อส่งไปแล้ว และเอกสารถูกตีกลับ",
+  "voice": "af_heart",
+  "speed": 1.0
+ },
+ {
+  "id": "v03",
+  "text": "Grant Receipt Assistant checks your receipts before they ever reach finance.",
+  "th": "Grant Receipt Assistant ตรวจใบเสร็จให้ ก่อนส่งถึงการเงิน",
+  "voice": "af_heart",
+  "speed": 1.0
+ },
+ {
+  "id": "v04",
+  "text": "Start with the project's approved budget. The app knows what each line allows, and what has already been spent.",
+  "th": "เริ่มจากประมาณการของโครงการ ระบบรู้ว่าแต่ละรายการตั้งงบไว้เท่าไร และใช้ไปแล้วเท่าไร",
+  "voice": "af_heart",
+  "speed": 1.0
+ },
+ {
+  "id": "v05",
+  "text": "Then upload a receipt, and press check.",
+  "th": "จากนั้นอัปโหลดใบเสร็จ แล้วกดตรวจ",
+  "voice": "af_heart",
+  "speed": 1.0
+ },
+ {
+  "id": "v06",
+  "text": "The AI checks seven things against the fund's rules, in under half a minute.",
+  "th": "AI ตรวจ 7 เรื่องตามระเบียบทุน ในเวลาไม่ถึงครึ่งนาที",
+  "voice": "af_heart",
+  "speed": 1.0
+ },
+ {
+  "id": "v07",
+  "text": "The result says exactly what to fix. This receipt is missing its paid stamp, which finance would have sent back.",
+  "th": "ผลบอกชัดว่าต้องแก้อะไร ใบนี้ยังไม่มีตรา “จ่ายแล้ว” ซึ่งการเงินต้องตีกลับแน่นอน",
+  "voice": "af_heart",
+  "speed": 1.0
+ },
+ {
+  "id": "v08",
+  "text": "Fix it, send the revision, and it passes. Ready for finance.",
+  "th": "แก้ตามคำแนะนำ ส่งฉบับแก้ไข ผลออกมาผ่าน พร้อมส่งการเงิน",
+  "voice": "af_heart",
+  "speed": 1.0
+ },
+ {
+  "id": "v09",
+  "text": "In our survey, a typical set of documents needs two rounds of fixes. Check first, and it's right the first time.",
+  "th": "จากแบบสำรวจ เอกสาร 1 ชุดมักต้องแก้ 2 รอบ — ตรวจก่อนส่ง ส่งครั้งแรกก็ถูกต้อง",
+  "voice": "af_heart",
+  "speed": 1.0
+ },
+ {
+  "id": "v10",
+  "text": "Try it now. Scan the code below.",
+  "th": "ลองใช้ได้เลย สแกน QR ด้านล่าง",
+  "voice": "af_heart",
+  "speed": 1.0
+ }
+]

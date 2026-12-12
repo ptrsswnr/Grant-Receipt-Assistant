@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- A Passed receipt: ใบเสร็จขอบล่างหยัก (ขาดจากเครื่อง) มุมล่างขวามีเครื่องหมายถูกแยกด้วยช่องว่างขาว -->
+  <path fill="#000" d="M64 32h104a16 16 0 0 1 16 16v100h-0l-0 0v0H184v0l0 0V200l-20-16-20 16-20-16-20 16-20-16-20 16V48a16 16 0 0 1 16-16Z"/>
+  <path fill="none" stroke="#fff" stroke-width="64" stroke-linecap="round" stroke-linejoin="round" d="M148 172l28 28 56-56"/>
+  <path fill="none" stroke="#000" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" d="M148 172l28 28 56-56"/>
+  <path fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" d="M84 76h64M84 112h44"/>
+</svg>

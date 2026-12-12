@@ -36,6 +36,9 @@
     monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   };
 
+  // โลโก้แอป G-check (pitch-video/logo/v2/final-symbol.svg): วงเปิดเป็นตัว G เครื่องหมายถูกพุ่งทะลุช่องเปิด
+  var LOGO_MARK = '<svg class="logo-mark" viewBox="0 0 256 256" aria-hidden="true"><path d="M183.6 70.5A80 80 0 1 0 206.8 141.9H168" fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/><circle cx="97" cy="104" r="9" fill="currentColor"/><circle cx="100" cy="101" r="3" fill="#fff"/><path d="M119 101l8 8 15-15" fill="none" stroke="#22B07D" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M100 128q13 12 26 0" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><ellipse cx="81" cy="122" rx="8.5" ry="5.5" fill="#FF8FA3" opacity=".9"/><ellipse cx="145" cy="120" rx="8.5" ry="5.5" fill="#FF8FA3" opacity=".9"/></svg>';
+
   function icon(name) {
     return '<svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + "</svg>";
   }
@@ -142,7 +145,7 @@
 
   var html = '<header class="proto-bar">';
   html += '<a href="index.html" class="proto-bar__brand">' +
-    '<span class="brand-mark">' + icon("receipt") + '</span>' +
+    '<span class="brand-mark">' + LOGO_MARK + '</span>' +
     '<span class="brand-name">Grant Receipt <br><span class="brand-tail">Assistant</span></span></a>';
   html += '<nav class="proto-bar__nav" aria-label="เมนูหลัก">';
   menuItems.forEach(function (m) { html += linkHtml(m); });

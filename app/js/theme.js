@@ -35,7 +35,8 @@
   }
   function getAccent() {
     var accent = read(ACCENT_KEY);
-    return ACCENTS.some(function (a) { return a.id === accent; }) ? accent : "sky";
+    // ค่าเริ่มต้นเป็นคราม ให้ตรงกับโลโก้และคลิปนำเสนอ (เจ้าของโปรเจกต์ 2026-12-12); ฟ้ายังเลือกได้
+    return ACCENTS.some(function (a) { return a.id === accent; }) ? accent : "indigo";
   }
 
   function apply() {

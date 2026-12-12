@@ -61,3 +61,17 @@ research/batch/output/*.csv
 
 # wrangler เก็บ cache กับรหัสบัญชี Cloudflare ไว้ตรงนี้ ไม่ใช่คีย์ แต่ไม่ต้องขึ้น git
 proxy/.wrangler/
+
+# Pitch video (pitch-video/): the recording browser profile holds a signed-in session — never commit.
+# Renders, stills and raw screen recordings are large and rebuilt by build.sh.
+pitch-video/.rec-profile/
+pitch-video/footage/
+pitch-video/out/
+pitch-video/stills/
+pitch-video/node_modules/
+
+# Botnoi Voice API key (pitch video Thai narration) — never commit
+pitch-video/vo/botnoi.local.json
+
+# Pitch-deck videos are copies of pitch-video/out/ (too big for GitHub: clip.mp4 is 174 MB)
+pitch-deck/media/*.mp4

@@ -1311,3 +1311,10 @@ Ignore `.claude/worktrees/` — it holds stale git worktrees from earlier agent 
   were typed.
 - 244 tests pass. Deployed to the demo site; the research-site deploy was refused by the
   permission check again.
+## Indigo by default, no demo cap, bold in chatbot answers — 2026-12-12
+
+- **Default accent is now indigo (คราม)**, not sky. `theme.js`'s `getAccent()` falls back to `"indigo"`, matching the logo and the pitch video; sky is still in the picker. A device that already stored a choice keeps it.
+- **The 10-checks-per-account demo cap is off** (owner: plenty of credit left). `DEMO_CONFIG.maxChecks` is `0`, which `new-receipt.js` already treats as unlimited; the counting code stays so a number can be put back. The "10 ใบต่อบัญชี" wording was removed from `login.html`, `signup.html` and the `projects.js` demo banner. The proxy's per-call `MAX_OUTPUT_TOKENS` is unchanged.
+- **`qa-bot.js` `formatAnswer()`** turns the model's `**bold**` and `#` headings into `<strong>` after escaping, so raw asterisks no longer show. Only `<strong>` tags the function creates itself can appear.
+- Deployed to the demo site only; the research site was not redeployed.
+- **Rule set 2570.10:** the chatbot still told users the project head must sign the inspection stamp. Live Firestore was already 2570.9; the wording came from `tax-invoice-full`'s `validityChecks` in `data.js`, which the 2570.6 change (stamp only, no signature) had missed. Now "กรณีซื้อสินค้า/บริการต้องมีตราประทับตรวจรับพัสดุด้วย (ตรวจเฉพาะตรา ไม่ตรวจลายเซ็น)". No logic change. **Live Firestore gets it only after an admin presses "อัปเดตเฉพาะระเบียบ/กฎ" on `seed.html`** (the recording account `tester1` is not an admin).

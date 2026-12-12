@@ -489,6 +489,11 @@ var SAMPLE_VENDORS = [
   }
 
   var connectDriveButton = document.getElementById("connectDriveButton");
+  if (SEND_IMAGES_TO_AI) {
+    // ไม่มี OCR ในเครื่อง: ระบบส่งรูปเอกสารให้ AI อ่านเอง ข้อความต้องบอกตามจริง
+    var processingIntro = document.getElementById("processingIntro");
+    if (processingIntro) processingIntro.textContent = "ระบบให้ AI อ่านรูปใบเสร็จและเอกสารแนบ แล้วตรวจตามระเบียบและประมาณการโดยอัตโนมัติ ไม่มีขั้นตอนให้แก้ไขข้อมูลก่อน";
+  }
   if (DEMO.skipGoogleDrive) {
     // โหมดสาธิตไม่เก็บไฟล์ขึ้น Drive จึงซ่อนปุ่มเชื่อมต่อไว้กันสับสน และบอกตามตรงว่าไฟล์ไม่ถูกเก็บไว้
     var driveConnectRow = document.getElementById("driveConnectRow");
@@ -706,7 +711,7 @@ var SAMPLE_VENDORS = [
       var maskSession = stored.maskSession || window.PiiMask.createSession();
 
       // 1) OCR ทุกไฟล์ที่แนบในเครื่อง (OpenThai 2.0, research/ocr/server.py) แล้วปิดข้อมูลส่วนบุคคลทันที
-      aiProcessingText.textContent = "กำลังอ่านใบเสร็จและเอกสารแนบด้วย OCR...";
+      aiProcessingText.textContent = SEND_IMAGES_TO_AI ? "กำลังอ่านใบเสร็จและเอกสารแนบ..." : "กำลังอ่านใบเสร็จและเอกสารแนบด้วย OCR...";
       var ocrNew = await ocrAllFiles(files, maskSession);
 
       // 1b) ไฟล์เดียวมีใบเสร็จหลายใบ (ยอดรวมทั้งสิ้นต่างกัน) — แยกให้อัตโนมัติ (เจ้าของโครงการ 2026-11-29)
@@ -827,7 +832,9 @@ var SAMPLE_VENDORS = [
       // สำเร็จ/ยังไม่ได้ตั้งค่า AI ก็ fallback กลับไปใช้ผลของ rule-engine แทน
       var llmResult = null;
       if (VERDICT_MODE === "llm") {
-        aiProcessingText.textContent = "กำลังให้ LLM ตัดสินผลจากระเบียบและข้อความ OCR...";
+        aiProcessingText.textContent = SEND_IMAGES_TO_AI
+          ? "กำลังให้ AI ตรวจรูปเอกสารเทียบกับระเบียบและประมาณการ..."
+          : "กำลังให้ AI ตัดสินผลจากระเบียบ ประมาณการ และข้อความ OCR...";
         var ruleSetForLlm = await getRuleSet(fundSourceId);
         var verdictImageUrls = await verdictImagesFor(files);
         var estimate = await estimateWithSpent(projectId);

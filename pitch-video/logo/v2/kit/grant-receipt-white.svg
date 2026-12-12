@@ -1,0 +1,6 @@
+<svg fill="#ffffff" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><title>Grant Receipt Assistant</title>
+  
+  <!-- G-check: วงเปิดเป็นตัว G (Grant) เครื่องหมายถูกพุ่งทะลุช่องเปิด — วง r84 เส้น 28 เครื่องหมายถูกทำมุม 45° ทั้งสองขา -->
+  <path fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" d="M211.7 120.7A84 84 0 1 1 170 55.3"/>
+  <path fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" d="M88 128l32 32 92-92"/>
+</svg>

@@ -133,6 +133,15 @@
     return row;
   }
 
+  // คำตอบจาก AI มักใช้ Markdown แบบง่าย (**ตัวหนา**, หัวข้อ #) — แปลงเป็นตัวหนา ไม่ให้เครื่องหมายดิบขึ้นบนจอ
+  // escape ก่อนเสมอ จึงแทรกได้เฉพาะ <strong> ที่เราสร้างเอง
+  function formatAnswer(text) {
+    return esc(text)
+      .replace(/^#{1,6}\s*(.+)$/gm, "<strong>$1</strong>")
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\n/g, "<br>");
+  }
+
   async function ask(question) {
     var suggestions = document.getElementById("qaBotSuggestions");
     if (suggestions) suggestions.hidden = true;
@@ -150,7 +159,7 @@
         .concat([{ role: "user", content: question }]);
 
       var answer = await window.AiClient.chat(messages);
-      pending.querySelector(".qa-msg__bubble").innerHTML = esc(answer).replace(/\n/g, "<br>");
+      pending.querySelector(".qa-msg__bubble").innerHTML = formatAnswer(answer);
       history.push({ role: "user", content: question });
       history.push({ role: "assistant", content: answer });
     } catch (err) {
@@ -166,11 +175,17 @@
   function buildWidget() {
     toggleButton = document.createElement("button");
     toggleButton.type = "button";
-    toggleButton.className = "qa-fab";
+    // อยู่ในแถบเมนูซ้าย เหนือปุ่ม "ธีมและสี" (เจ้าของงานขอ 2026-12-11: ปุ่มลอยมุมจอทำให้หน้าเสียสมดุล
+    // และเคยบังปุ่มหลักของหน้า) ใช้หน้าตาเดียวกับปุ่มธีม บนมือถือจึงย่อเป็นไอคอน 44px ในแถบบนเหมือนกัน
+    // หน้าไหนไม่มีแถบเมนู (ไม่ควรมี) ค่อยถอยไปเป็นปุ่มลอยแบบเดิม
+    var railMeta = document.querySelector(".proto-bar__meta");
+    toggleButton.className = railMeta ? "theme-picker__toggle qa-toggle" : "qa-fab";
     toggleButton.id = "qaBotToggle";
+    toggleButton.setAttribute("aria-controls", "qaBotPanel");
+    toggleButton.setAttribute("aria-expanded", "false");
     toggleButton.setAttribute("aria-label", "เปิดผู้ช่วยถามตอบเรื่องการเตรียมใบเสร็จ");
     toggleButton.innerHTML =
-      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
         '<path d="M21 14a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2Z"/><path d="M8 9h8M8 12.5h5"/></svg>' +
       '<span class="qa-fab__label">ถามเรื่องเอกสาร</span>';
 
@@ -194,7 +209,8 @@
       "</div>" +
       '<p class="qa-panel__note">ตอบจากระเบียบที่บันทึกไว้ในระบบนี้เท่านั้น ไม่ใช่คำวินิจฉัยของเจ้าหน้าที่การเงิน</p>';
 
-    document.body.appendChild(toggleButton);
+    if (railMeta) railMeta.insertBefore(toggleButton, railMeta.firstChild);
+    else document.body.appendChild(toggleButton);
     document.body.appendChild(panel);
 
     messageList = document.getElementById("qaBotMessages");
@@ -215,11 +231,13 @@
 
     toggleButton.addEventListener("click", function () {
       panel.hidden = !panel.hidden;
-      toggleButton.classList.toggle("qa-fab--open", !panel.hidden);
+      toggleButton.setAttribute("aria-expanded", panel.hidden ? "false" : "true");
+      if (!railMeta) toggleButton.classList.toggle("qa-fab--open", !panel.hidden);
       if (!panel.hidden) input.focus();
     });
     document.getElementById("qaBotClose").addEventListener("click", function () {
       panel.hidden = true;
+      toggleButton.setAttribute("aria-expanded", "false");
       toggleButton.classList.remove("qa-fab--open");
       toggleButton.focus();
     });

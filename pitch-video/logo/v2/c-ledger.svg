@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- C Ledger: บรรทัดรายการในใบเสร็จ 3 เส้น เส้นสุดท้ายหักขึ้นเป็นเครื่องหมายถูก — ตรวจครบทุกบรรทัด -->
+  <g fill="none" stroke="#000" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M48 64h160"/>
+    <path d="M48 116h112"/>
+    <path d="M48 168h52l30 30 78-78"/>
+  </g>
+</svg>

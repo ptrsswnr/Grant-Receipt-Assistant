@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- ร่างโลโก้ 3 แบบ ให้เจ้าของงานเลือก — แต่ละแบบโชว์ 3 ขนาด/พื้น: ไอคอนแอปใหญ่, บนแถบเมนูสี, favicon 32px -->
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Anuphan;src:url(../fonts/Anuphan-var.ttf);font-weight:100 700}
+body{margin:0;background:#EEF2F8;font-family:Anuphan;color:#0D1526;width:1500px}
+.row{display:flex;gap:28px;padding:36px 40px 10px}
+.c{flex:1;background:#fff;border-radius:22px;padding:26px 28px 24px;box-shadow:0 8px 30px -18px rgba(30,45,90,.35)}
+h2{margin:0 0 4px;font-size:26px}
+p{margin:0 0 18px;color:#526079;font-size:17px;line-height:1.5;min-height:52px}
+.stage{display:flex;align-items:center;gap:22px}
+.big{width:150px;height:150px}
+.rail{width:210px;height:150px;border-radius:16px;background:linear-gradient(170deg,#3D6FE0,#2B3E9C);display:flex;align-items:center;gap:10px;padding:0 16px;box-sizing:border-box;color:#fff;font-weight:700;font-size:17px;line-height:1.15}
+.rail svg{width:42px;height:42px;flex:none}
+.fav{display:flex;flex-direction:column;gap:10px;align-items:center}
+.fav svg{width:32px;height:32px}
+.fav small{font-size:13px;color:#8590A6}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute">
+ <defs>
+  <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4C7BEA"/><stop offset="1" stop-color="#2E3FA3"/></linearGradient>
+  <!-- ก: ใบเสร็จขอบหยัก + ตราเช็กถูก -->
+  <symbol id="A" viewBox="0 0 64 64">
+   <rect width="64" height="64" rx="16" fill="url(#g)"/>
+   <path d="M18 12h24v36l-4-2.5-4 2.5-4-2.5-4 2.5-4-2.5-4 2.5Z" fill="#fff"/>
+   <path d="M23 21h14M23 27h14M23 33h8" stroke="#2E3FA3" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>
+   <circle cx="44" cy="44" r="11" fill="#22C38E" stroke="url(#g)" stroke-width="3.5"/>
+   <path d="m39 44.2 3.4 3.4 6.4-6.6" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <!-- ข: ตรายางวงกลมสองเส้น + เช็กถูก (ท่าเดียวกับตราผลตรวจในแอป) -->
+  <symbol id="B" viewBox="0 0 64 64">
+   <rect width="64" height="64" rx="16" fill="url(#g)"/>
+   <g transform="rotate(-8 32 32)">
+    <circle cx="32" cy="32" r="20" fill="none" stroke="#fff" stroke-width="3.4"/>
+    <circle cx="32" cy="32" r="14.5" fill="none" stroke="#fff" stroke-width="1.6" opacity=".8"/>
+    <path d="m24.5 32.5 5.2 5.2 10-10.4" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+   </g>
+  </symbol>
+  <!-- ค: ใบเสร็จ + แว่นขยาย (AI ตรวจ) -->
+  <symbol id="C" viewBox="0 0 64 64">
+   <rect width="64" height="64" rx="16" fill="url(#g)"/>
+   <path d="M15 11h25v38l-4.2-2.6-4.1 2.6-4.2-2.6-4.2 2.6-4.1-2.6-4.2 2.6Z" fill="#fff" opacity=".95"/>
+   <path d="M20 20h14M20 26h10" stroke="#2E3FA3" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>
+   <circle cx="39" cy="37" r="9.5" fill="#2E3FA3" stroke="#fff" stroke-width="3.6"/>
+   <path d="m35.6 37.2 2.5 2.5 4.7-4.9" stroke="#7FE0FF" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+   <path d="m46 44 6.5 6.5" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/>
+  </symbol>
+ </defs>
+</svg>
+<div class="row">
+ <div class="c"><h2>แบบ ก · ใบเสร็จ + เช็กผ่าน</h2><p>บอกตรงๆ ว่าแอปทำอะไร: ใบเสร็จที่ตรวจผ่านแล้ว จุดเขียวเล็กๆ คือผลตรวจ</p>
+  <div class="stage"><svg class="big"><use href="#A"/></svg><div class="rail"><svg><use href="#A"/></svg>Grant Receipt<br>Assistant</div><div class="fav"><svg><use href="#A"/></svg><small>32 px</small></div></div></div>
+ <div class="c"><h2>แบบ ข · ตรายางผลตรวจ</h2><p>มินิมอลที่สุด ล้อกับตราประทับผลตรวจในแอป จำง่ายเมื่อเล็ก ไม่ผูกกับรูปใบเสร็จ</p>
+  <div class="stage"><svg class="big"><use href="#B"/></svg><div class="rail"><svg><use href="#B"/></svg>Grant Receipt<br>Assistant</div><div class="fav"><svg><use href="#B"/></svg><small>32 px</small></div></div></div>
+ <div class="c"><h2>แบบ ค · ใบเสร็จ + แว่นขยาย</h2><p>เล่าว่ามี AI ช่วยตรวจเอกสาร แว่นขยายมีเช็กถูกอยู่ข้างใน</p>
+  <div class="stage"><svg class="big"><use href="#C"/></svg><div class="rail"><svg><use href="#C"/></svg>Grant Receipt<br>Assistant</div><div class="fav"><svg><use href="#C"/></svg><small>32 px</small></div></div></div>
+</div>
+<div style="height:30px"></div>
+<script>document.fonts.ready.then(()=>window.READY=true)</script>
+</body></html>

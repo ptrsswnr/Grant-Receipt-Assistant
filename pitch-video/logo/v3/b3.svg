@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- B3 ตัว G ช่องเปิดกว้าง มีขาขวาง + เช็กพุ่งทะลุช่องเปิด -->
+  <path stroke="#000" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M145.5 45.8A84 84 0 1 0 211.2 139.7"/>
+  <path stroke="#000" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M211.2 139.7H170"/>
+  <path stroke="#000" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M84 120l26 26 88-88"/>
+</svg>

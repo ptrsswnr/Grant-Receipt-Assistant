@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- ใบเสร็จสมมติสำหรับถ่ายคลิปสาธิตเท่านั้น: ร้าน เลขผู้เสียภาษีร้าน ที่อยู่ และชื่อบุคคลเป็นของสมมติทั้งหมด
+     ?v=1 = ฉบับแรก (มีตราตรวจรับพัสดุ แต่ยังไม่มีตรา "จ่ายแล้ว")
+     ?v=2 = ฉบับแก้ไข (เพิ่มตรา "จ่ายแล้ว")
+     ?v=photos = หน้ารูปถ่ายพัสดุ ณ เวลาที่ตรวจรับ -->
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Anuphan;src:url(../fonts/Anuphan-var.ttf);font-weight:100 700}
+html,body{margin:0;background:#fff}
+.page{width:1240px;height:1754px;box-sizing:border-box;padding:90px 100px;font-family:Anuphan;color:#1b1b1b;position:relative;
+  background:#fdfdfb}
+.top{display:flex;justify-content:space-between;align-items:flex-start}
+.shop b{font-size:40px;display:block}
+.shop{font-size:22px;line-height:1.55;color:#333}
+.doc{text-align:right}
+.doc h1{margin:0;font-size:38px}
+.doc .en{font-size:20px;color:#555;letter-spacing:.06em}
+.doc div{font-size:23px;line-height:1.7}
+hr{border:0;border-top:2px solid #222;margin:34px 0 26px}
+.cust{font-size:23px;line-height:1.75;border:1.5px solid #999;padding:18px 24px;border-radius:6px}
+table{width:100%;border-collapse:collapse;margin-top:34px;font-size:23px}
+th{border-top:2px solid #222;border-bottom:1.5px solid #222;padding:12px 8px;text-align:left}
+td{padding:14px 8px;border-bottom:1px solid #ddd}
+.r{text-align:right}
+.sum{margin-left:auto;width:520px;font-size:24px;margin-top:22px}
+.sum div{display:flex;justify-content:space-between;padding:7px 0}
+.sum .g{font-weight:700;font-size:28px;border-top:2px solid #222;border-bottom:4px double #222;padding:12px 0}
+.words{margin-top:18px;font-size:22px;color:#333}
+.sign{display:flex;justify-content:space-between;margin-top:120px;font-size:22px;text-align:center}
+.sign div{width:380px;border-top:1.5px dotted #555;padding-top:10px}
+.stamp{position:absolute;font-weight:700;border:5px double;border-radius:10px;padding:10px 26px;text-align:center;
+  opacity:.82;mix-blend-mode:multiply}
+.insp{color:#1d4fb8;border-color:#1d4fb8;left:120px;top:1270px;transform:rotate(-6deg);font-size:24px;line-height:1.5}
+.paid{color:#c0262d;border-color:#c0262d;right:150px;top:1030px;transform:rotate(9deg);font-size:58px;letter-spacing:.08em;padding:6px 34px}
+.demo{position:absolute;right:100px;bottom:50px;font-size:17px;color:#aaa}
+.ph{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:40px}
+.ph figure{margin:0}
+.ph canvas{width:100%;border-radius:4px;display:block}
+.ph figcaption{font-size:22px;margin-top:10px;line-height:1.5}
+</style></head><body>
+<div class="page" id="p"></div>
+<script>
+const v = new URLSearchParams(location.search).get('v') || '1';
+const P = document.getElementById('p');
+const HEAD = `โครงการ การพัฒนาผลิตภัณฑ์เครื่องดื่มจากชาอัสสัมสำหรับผู้สูงอายุ โดย ผศ.ดร.วิจัย หวังวิเคราะห์`;
+if (v !== 'photos') {
+  P.innerHTML = `
+  <div class="top">
+    <div class="shop"><b>ร้านไอทีซัพพลาย เชียงราย</b>
+      99/9 ถนนพหลโยธิน ตำบลริมกก อำเภอเมืองเชียงราย<br>
+      เลขประจำตัวผู้เสียภาษี 0573591234560 (สำนักงานใหญ่)</div>
+    <div class="doc"><h1>ใบเสร็จรับเงิน / ใบกำกับภาษี</h1><div class="en">RECEIPT / TAX INVOICE</div>
+      <div>เลขที่ IV6912-0042<br>วันที่ 3 ธันวาคม 2569</div></div>
+  </div>
+  <hr>
+  <div class="cust">
+    <b>ลูกค้า</b> มหาวิทยาลัยแม่ฟ้าหลวง (สำนักงานใหญ่)<br>
+    เลขประจำตัวผู้เสียภาษี 0994000209983<br>
+    ${HEAD}
+  </div>
+  <table>
+    <tr><th>ลำดับ</th><th>รายการ</th><th class="r">จำนวน</th><th class="r">ราคา/หน่วย</th><th class="r">จำนวนเงิน</th></tr>
+    <tr><td>1</td><td>ตลับหมึกเครื่องพิมพ์เลเซอร์ (ดำ)</td><td class="r">2</td><td class="r">1,200.00</td><td class="r">2,400.00</td></tr>
+    <tr><td>2</td><td>แฟลชไดรฟ์ 64 GB</td><td class="r">2</td><td class="r">350.00</td><td class="r">700.00</td></tr>
+  </table>
+  <div class="sum">
+    <div><span>รวมมูลค่าสินค้า</span><span>3,100.00</span></div>
+    <div><span>ภาษีมูลค่าเพิ่ม 7%</span><span>217.00</span></div>
+    <div class="g"><span>รวมเงินทั้งสิ้น</span><span>3,317.00</span></div>
+  </div>
+  <div class="words">(สามพันสามร้อยสิบเจ็ดบาทถ้วน) &nbsp;ชำระด้วยการโอนเงิน</div>
+  <div class="sign"><div>ผู้รับเงิน</div><div>ผู้ส่งของ</div></div>
+  <div class="stamp insp">ได้รับพัสดุตามใบส่งของเรียบร้อยแล้ว<br>ผู้ตรวจรับ ............................</div>
+  ${v === '2' ? '<div class="stamp paid">จ่ายแล้ว</div>' : ''}
+  <div class="demo">เอกสารสมมติสำหรับสาธิตระบบ</div>`;
+} else {
+  P.innerHTML = `
+  <h1 style="margin:0;font-size:38px">รูปถ่ายพัสดุ ณ เวลาที่ตรวจรับ</h1>
+  <div style="font-size:23px;line-height:1.7;margin-top:14px">แนบประกอบใบเสร็จรับเงินเลขที่ IV6912-0042 ลงวันที่ 3 ธันวาคม 2569<br>${HEAD}</div>
+  <div class="ph">
+    <figure><canvas id="a" width="900" height="680"></canvas><figcaption>ภาพที่ 1 ตลับหมึกเครื่องพิมพ์ 2 กล่อง และแฟลชไดรฟ์ 2 ชิ้น ตรงตามใบส่งของ</figcaption></figure>
+    <figure><canvas id="b" width="900" height="680"></canvas><figcaption>ภาพที่ 2 ผู้ตรวจรับพัสดุทดสอบการใช้งานแฟลชไดรฟ์กับคอมพิวเตอร์ของโครงการ</figcaption></figure>
+  </div>
+  <div style="font-size:22px;margin-top:40px">ตรวจรับเมื่อ 3 ธันวาคม 2569 &nbsp;ผู้ตรวจรับ ผศ.ดร.วิจัย หวังวิเคราะห์ (หัวหน้าโครงการ)</div>
+  <div class="demo">เอกสารสมมติสำหรับสาธิตระบบ</div>`;
+  const desk = (g) => { const gr = g.createLinearGradient(0, 0, 0, 680); gr.addColorStop(0, '#e9e4dc'); gr.addColorStop(.55, '#d8cfc2'); gr.addColorStop(.56, '#a27d57'); gr.addColorStop(1, '#8a6544'); g.fillStyle = gr; g.fillRect(0, 0, 900, 680); };
+  const box = (g, x, y, w, h, c, t) => { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + 10, y + 12, w, h); g.fillStyle = c; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(x + 18, y + 22, w - 36, 54); g.fillStyle = '#222'; g.font = '600 26px Anuphan'; g.fillText(t, x + 30, y + 59); g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(x, y, w, 10); };
+  const flash = (g, x, y, r) => { g.save(); g.translate(x, y); g.rotate(r); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(6, 8, 150, 52); g.fillStyle = '#2b3240'; g.fillRect(0, 0, 150, 52); g.fillStyle = '#b8bcc4'; g.fillRect(150, 10, 46, 32); g.fillStyle = '#9aa0aa'; g.font = '600 18px Anuphan'; g.fillText('64GB', 40, 34); g.restore(); };
+  const A = document.getElementById('a').getContext('2d'); desk(A);
+  box(A, 90, 230, 300, 300, '#1f5fa8', 'TONER BK'); box(A, 330, 270, 300, 300, '#1f5fa8', 'TONER BK');
+  flash(A, 640, 470, -.2); flash(A, 660, 560, .1);
+  const B = document.getElementById('b').getContext('2d'); desk(B);
+  B.fillStyle = '#1e2430'; B.fillRect(250, 70, 520, 330); B.fillStyle = '#cfe3f5'; B.fillRect(268, 88, 484, 294);
+  B.fillStyle = '#1e2430'; B.font = '600 26px Anuphan'; B.fillText('USB Drive (E:)  64 GB', 300, 160); B.fillText('พร้อมใช้งาน', 300, 205);
+  B.fillStyle = '#3a4252'; B.fillRect(470, 400, 80, 60); B.fillRect(380, 455, 260, 18);
+  flash(B, 640, 430, 0);
+  // มือผู้ตรวจรับ (ภาพประกอบเรียบๆ)
+  B.fillStyle = '#c99a78'; B.beginPath(); B.ellipse(830, 470, 70, 46, -.4, 0, Math.PI * 2); B.fill();
+  B.fillStyle = '#35507a'; B.fillRect(860, 470, 60, 150);
+}
+document.fonts.ready.then(() => { window.READY = true; });
+</script></body></html>

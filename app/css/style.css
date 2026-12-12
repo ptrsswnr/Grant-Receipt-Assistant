@@ -331,6 +331,8 @@ body:has(> #nav) { padding-left: var(--rail-w); }
   box-shadow: 0 6px 14px -6px oklch(55% var(--accent-c) var(--accent-h) / 0.7);
 }
 .brand-mark .nav-icon { width: 21px; height: 21px; }
+.brand-mark .logo-mark { width: 32px; height: 32px; }
+.auth-brand .brand-mark { flex: 0 0 auto; }
 
 .proto-bar__nav { display: flex; flex-direction: column; gap: 2px; }
 
@@ -476,6 +478,8 @@ body:has(> #nav) { padding-left: var(--rail-w); }
 }
 /* budget.html: the table carries a receipts-and-advice column, so it needs more room */
 .page-shell--wide { max-width: 1440px; }
+/* หน้าฟอร์มคอลัมน์เดียว (อัปโหลด/นำเข้า): ทั้งหน้าแคบลงแล้ววางกลาง แทนฟอร์มชิดซ้ายที่ปล่อยขวาโล่ง */
+.page-shell--form { max-width: 760px; }
 
 @media (max-width: 959px) {
   .page-shell { padding: 24px 16px 40px; }
@@ -1206,7 +1210,7 @@ footer.page-footer {
 }
 
 /* ── ผู้ช่วยถาม-ตอบเรื่องการเตรียมใบเสร็จ (js/qa-bot.js) ───────────────────────
-   ปุ่มลอยมุมขวาล่าง + หน้าต่างแชท ใช้โทเคนสีชุดเดิมทั้งหมด จึงเปลี่ยนตามธีมสว่าง/มืด
+   ปุ่มอยู่ในแถบเมนู (.qa-toggle) + หน้าต่างแชท ใช้โทเคนสีชุดเดิมทั้งหมด จึงเปลี่ยนตามธีมสว่าง/มืด
    และตามสีเน้นที่ผู้ใช้เลือกไว้โดยอัตโนมัติ */
 .qa-fab {
   position: fixed; left: calc(var(--rail-w) + 20px); right: auto; bottom: 20px; z-index: 60;
@@ -1278,7 +1282,14 @@ footer.page-footer {
   font-size: 13px; color: var(--color-text-3);
 }
 
+/* ปุ่มเปิดแชตอยู่ในแถบเมนูซ้าย (js/qa-bot.js) ใช้หน้าตาของ .theme-picker__toggle ทั้งหมด
+   แผงแชตเปิดออกข้างแถบ ชิดขอบล่างเดียวกับปุ่ม ไม่มีอะไรลอยทับเนื้อหาตอนปิดอยู่ */
+.qa-toggle { margin-bottom: 8px; }
+.qa-toggle[aria-expanded="true"] { background: oklch(100% 0 0 / 0.26); }
+.qa-panel { left: calc(var(--rail-w) + 16px); bottom: 16px; }
+
 @media (max-width: 959px) {
+  .qa-toggle { margin-bottom: 0; }
   /* แถบแท็บล่างเริ่มตั้งแต่ 959px ต้องใช้เลขเดียวกัน ไม่งั้นช่วงไอแพดแนวตั้งปุ่มจะไปทับแถบ */
   .qa-fab { left: 12px; right: auto; bottom: calc(86px + env(safe-area-inset-bottom)); }
   .qa-fab__label { display: none; }
@@ -1584,6 +1595,7 @@ input[type="radio"] { width: 20px; height: 20px; margin: 2px 0 0; accent-color: 
   color: #fff;
 }
 .theme-picker__toggle:hover { background: oklch(100% 0 0 / 0.22); color: #fff; }
+.theme-picker__toggle .nav-icon { color: #fff; }
 
 @media (max-width: 959px) {
   /* จอเล็ก: แถบบนเป็นสี และแถบแท็บล่างใช้สีเดียวกัน จะได้เป็นกรอบเดียวกันทั้งหน้า */

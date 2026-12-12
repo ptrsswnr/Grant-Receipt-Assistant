@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- B5 G มีเดือยตั้งด้านขวา + เช็ก -->
+  <path stroke="#000" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M182.0 63.7A84 84 0 1 0 212.0 128.0"/>
+  <path stroke="#000" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M212.0 128.0V172"/>
+  <path stroke="#000" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M96 132l26 26 54-54"/>
+</svg>
